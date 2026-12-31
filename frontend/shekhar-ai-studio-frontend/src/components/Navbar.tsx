@@ -64,7 +64,7 @@ const Navbar: React.FC<NavbarProps> = () => {
         </button>
       </div>
 
-      <div className="hidden sm:block min-w-0 ml-1">
+      <div className="flex min-w-0 ml-1 items-center">
         <div className="flex items-center gap-2">
           <div className="w-7 h-7 bg-gradient-to-br from-blue-500 to-blue-600 rounded-lg flex items-center justify-center shadow-sm shadow-blue-500/30">
             <Bot className="w-4 h-4 text-white" />
