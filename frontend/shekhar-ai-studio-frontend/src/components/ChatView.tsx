@@ -17,8 +17,8 @@ import 'prismjs/components/prism-css';
 import 'prismjs/components/prism-markdown';
 import {
   Send, Bot, User, Loader2, ChevronDown, ChevronUp, FileText,
-  Zap, Sparkles, RotateCcw, Square, Copy, Check, Wifi, WifiOff,
-  Globe, Upload, MessageSquare, Search, Layers,
+  Zap, Sparkles, RotateCcw, Square, Copy, Check, Radio, RadioOff,
+  Globe, Earth, Upload, MessageSquare, Search, Layers,
 } from 'lucide-react';
 import { chatApi } from '../services/api';
 import { useDocumentStore } from '../store/documentStore';
@@ -758,33 +758,41 @@ const ChatView: React.FC<ChatViewProps> = ({ onUploadClick }) => {
   return (
     <div className="flex h-full min-h-0 flex-col bg-[#0f172a]">
       <div className="flex items-center justify-end gap-2 px-3 sm:px-6 py-2 border-b border-slate-800/60 flex-shrink-0">
-        <button
-          onClick={() => setWebSearchEnabled(!webSearchEnabled)}
-          aria-label={webSearchEnabled ? 'Disable web search' : 'Enable web search'}
-          className={clsx(
-            'flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-lg border transition-all cursor-pointer',
-            webSearchEnabled
-              ? 'bg-blue-500/15 border-blue-500/30 text-blue-400'
-              : 'bg-slate-900/70 border-slate-700 text-slate-400 hover:text-white'
-          )}
-        >
-          <Globe className="w-3 h-3" />
-          <span>{webSearchEnabled ? 'Web on' : 'Web off'}</span>
-        </button>
+        <div className="flex items-center rounded-lg border border-slate-700/80 bg-slate-900/70 p-0.5">
+          <button
+            onClick={() => setWebSearchEnabled(!webSearchEnabled)}
+            aria-label={webSearchEnabled ? 'Disable web search' : 'Enable web search'}
+            title={webSearchEnabled ? 'Disable web search' : 'Enable web search'}
+            className={clsx(
+              'flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-md border transition-all cursor-pointer',
+              webSearchEnabled
+                ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-400'
+                : 'border-transparent text-slate-400 hover:text-white'
+            )}
+          >
+            {webSearchEnabled
+              ? <Earth className="w-3.5 h-3.5" strokeWidth={2.25} />
+              : <Globe className="w-3.5 h-3.5" strokeWidth={2} />}
+            <span>Web</span>
+          </button>
 
-        <button
-          onClick={() => setStreamingMode(!streamingMode)}
-          aria-label={streamingMode ? 'Disable streaming' : 'Enable streaming'}
-          className={clsx(
-            'flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-lg border transition-all cursor-pointer',
-            streamingMode
-              ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-400'
-              : 'bg-slate-900/70 border-slate-700 text-slate-400 hover:text-white'
-          )}
-        >
-          {streamingMode ? <Wifi className="w-3 h-3" /> : <WifiOff className="w-3 h-3" />}
-          <span>{streamingMode ? 'Streaming' : 'Normal'}</span>
-        </button>
+          <button
+            onClick={() => setStreamingMode(!streamingMode)}
+            aria-label={streamingMode ? 'Disable streaming' : 'Enable streaming'}
+            title={streamingMode ? 'Disable streaming' : 'Enable streaming'}
+            className={clsx(
+              'flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-md border transition-all cursor-pointer',
+              streamingMode
+                ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-400'
+                : 'border-transparent text-slate-400 hover:text-white'
+            )}
+          >
+            {streamingMode
+              ? <Radio className="w-3.5 h-3.5" strokeWidth={2.25} />
+              : <RadioOff className="w-3.5 h-3.5" strokeWidth={2} />}
+            <span>Stream</span>
+          </button>
+        </div>
       </div>
 
       {/* ── Messages area ── */}
