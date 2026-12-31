@@ -5,6 +5,7 @@ import { authApi } from '../services/authApi';
 import { conversationApi } from '../services/conversationApi';
 import { useDocumentStore } from './documentStore';
 import { useConversationStore } from './conversationStore';
+import { authEnabled, guestUser } from '../config/auth';
 
 interface AuthState {
   user: UserDto | null;
@@ -18,7 +19,7 @@ interface AuthState {
 export const useAuthStore = create<AuthState>()(
   persist(
     (set, get) => ({
-      user: null,
+      user: authEnabled ? null : guestUser,
       token: null,
       isLoading: false,
 
@@ -72,13 +73,16 @@ export const useAuthStore = create<AuthState>()(
         useDocumentStore.getState().reset();
         useConversationStore.getState().reset();
 
-        set({ user: null, token: null, isLoading: false });
+        set({ user: authEnabled ? null : guestUser, token: null, isLoading: false });
       },
     }),
     {
       name: 'docmind-auth',
       storage: createJSONStorage(() => localStorage),
-      partialize: (state) => ({ user: state.user, token: state.token }),
+      partialize: (state) => authEnabled ? ({ user: state.user, token: state.token }) : ({}),
+      merge: (persistedState, currentState) => authEnabled
+        ? { ...currentState, ...persistedState }
+        : currentState,
     }
   )
 );

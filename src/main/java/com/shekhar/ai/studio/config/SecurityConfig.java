@@ -16,6 +16,7 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.beans.factory.annotation.Value;
 
 @Configuration
 @RequiredArgsConstructor
@@ -23,7 +24,10 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 public class SecurityConfig {
 
     private final JwtAuthenticationFilter authenticationFilter;
+    private final GuestAuthenticationFilter guestAuthenticationFilter;
 
+    @Value("${app.auth.enabled:false}")
+    private boolean authEnabled;
 
     @Bean
     public SecurityFilterChain securityFilterChain(
@@ -37,19 +41,27 @@ public class SecurityConfig {
                 .cors(Customizer.withDefaults())
                 .sessionManagement(session ->
                         session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .authorizeHttpRequests(
-                        auth ->
-                                auth
-                                        .requestMatchers(
-                                                "/api/v1/auth/**",
-                                                "/v3/api-docs/**",
-                                                "/swagger-ui/**",
-                                                "/swagger-ui.html").permitAll()
-                                        .requestMatchers("/api/v1/admin/**").hasRole(Role.ADMIN.toString())
-                                        .requestMatchers("/api/v1/**").hasRole(Role.USER.toString())
-                                        .anyRequest().authenticated()
-                )
+                .authorizeHttpRequests(auth -> {
+                    if (authEnabled) {
+                        auth.requestMatchers("/api/v1/auth/**").permitAll();
+                    } else {
+                        auth.requestMatchers("/api/v1/auth/**").denyAll();
+                    }
+                    auth.requestMatchers(
+                            "/v3/api-docs/**",
+                            "/swagger-ui/**",
+                            "/swagger-ui.html"
+                    ).permitAll();
+                    auth.requestMatchers("/api/v1/admin/**").hasRole(Role.ADMIN.toString());
+                    if (authEnabled) {
+                        auth.requestMatchers("/api/v1/**").hasRole(Role.USER.toString());
+                    } else {
+                        auth.requestMatchers("/api/v1/**").permitAll();
+                    }
+                    auth.anyRequest().authenticated();
+                })
                 .addFilterAfter(authenticationFilter, UsernamePasswordAuthenticationFilter.class)
+                .addFilterAfter(guestAuthenticationFilter, JwtAuthenticationFilter.class)
                 .exceptionHandling(exception ->
                         exception.authenticationEntryPoint((request, response, authException) ->
                         {

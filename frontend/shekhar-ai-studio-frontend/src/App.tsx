@@ -4,6 +4,7 @@ import { Toaster } from 'react-hot-toast';
 import { useDocumentStore } from './store/documentStore';
 import { useConversationStore } from './store/conversationStore';
 import { useAuthStore } from './store/authStore';
+import { authEnabled } from './config/auth';
 import Navbar from './components/Navbar';
 import Sidebar from './components/Sidebar';
 import ChatView from './components/ChatView';
@@ -23,7 +24,7 @@ const Dashboard: React.FC = () => {
   const [isUploadOpen, setIsUploadOpen] = useState(false);
 
   useEffect(() => {
-    if (token && user) {
+    if (user && (!authEnabled || token)) {
       fetchDocuments();
       loadChats();
     }
@@ -62,16 +63,19 @@ const App: React.FC = () => {
     <ErrorBoundary>
       <BrowserRouter>
         <Routes>
-        {/* Public Routes */}
-        <Route path="/login" element={<Login />} />
-        <Route path="/register" element={<Register />} />
-
-        {/* Protected Application Routes */}
-        <Route element={<ProtectedRoute />}>
-          <Route path="/" element={<Dashboard />} />
-          <Route path="/*" element={<Navigate to="/" replace />} />
-        </Route>
-      </Routes>
+          {authEnabled ? (
+            <>
+              <Route path="/login" element={<Login />} />
+              <Route path="/register" element={<Register />} />
+              <Route element={<ProtectedRoute />}>
+                <Route path="/" element={<Dashboard />} />
+                <Route path="/*" element={<Navigate to="/" replace />} />
+              </Route>
+            </>
+          ) : (
+            <Route path="/*" element={<Dashboard />} />
+          )}
+        </Routes>
 
       <Toaster
         position="bottom-right"

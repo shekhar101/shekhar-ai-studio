@@ -5,3 +5,6 @@ spring:
     name: shekhar-ai-studio
 server:
   port: ${PORT:8081}
+app:
+  auth:
+    enabled: ${AUTH_ENABLED:false}

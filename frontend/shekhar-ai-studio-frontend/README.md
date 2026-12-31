@@ -12,3 +12,8 @@ npm run build      # production build → dist/
 ```
 
 The dev server proxies `/api` → `http://localhost:8081` automatically.
+
+Authentication is disabled by default for local use. This runs the app as a
+shared guest account, so do not expose it publicly in this mode. To enable the
+existing login and registration flow, set `VITE_AUTH_ENABLED=true` for the
+frontend and `AUTH_ENABLED=true` for the backend.

@@ -9,6 +9,7 @@ import type {
   SearchResultDto,
 } from '../types';
 import { useAuthStore } from '../store/authStore';
+import { authEnabled } from '../config/auth';
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '/api/v1').replace(/\/$/, '');
 
@@ -35,7 +36,7 @@ api.interceptors.request.use(
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response && error.response.status === 401) {
+    if (authEnabled && error.response && error.response.status === 401) {
       useAuthStore.getState().logout();
       if (window.location.pathname !== '/login' && window.location.pathname !== '/register') {
         window.location.href = '/login';
@@ -127,7 +128,7 @@ export const chatApi = {
       signal,
     });
 
-    if (response.status === 401) {
+    if (authEnabled && response.status === 401) {
       useAuthStore.getState().logout();
       if (window.location.pathname !== '/login' && window.location.pathname !== '/register') {
         window.location.href = '/login';

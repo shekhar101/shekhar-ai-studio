@@ -7,6 +7,7 @@ import { useNavigate } from 'react-router-dom';
 import { useDocumentStore } from '../store/documentStore';
 import { useAuthStore } from '../store/authStore';
 import { clsx } from 'clsx';
+import { authEnabled } from '../config/auth';
 
 interface NavbarProps {
   onUploadClick: () => void;
@@ -115,49 +116,54 @@ const Navbar: React.FC<NavbarProps> = ({ onUploadClick }) => {
           <span className="hidden sm:block">Upload</span>
         </button>
 
-        {/* User Dropdown Menu */}
-        <div className="relative" ref={menuRef}>
-          <button
-            onClick={() => setIsMenuOpen(!isMenuOpen)}
-            aria-label="Open account menu"
-            className="flex items-center gap-2 p-1 pl-1.5 pr-2 bg-[#1e293b] hover:bg-[#283548] border border-[#334155] rounded-xl transition-all cursor-pointer group"
-          >
-            <div className="w-6 h-6 rounded-lg bg-gradient-to-br from-blue-500 to-blue-600 flex items-center justify-center text-[10px] font-bold text-white shadow-sm">
-              {getInitials(user?.username)}
-            </div>
-            <span className="text-xs text-slate-200 font-medium max-w-[90px] truncate hidden md:block">
-              {user?.username || 'User'}
-            </span>
-            <ChevronDown className={clsx('w-3 h-3 text-slate-400 transition-transform duration-150', isMenuOpen && 'rotate-180')} />
-          </button>
+        {!authEnabled ? (
+          <span className="px-2.5 py-1.5 text-xs font-medium text-slate-300 bg-[#1e293b] border border-[#334155] rounded-xl">
+            Guest mode
+          </span>
+        ) : (
+          <div className="relative" ref={menuRef}>
+            <button
+              onClick={() => setIsMenuOpen(!isMenuOpen)}
+              aria-label="Open account menu"
+              className="flex items-center gap-2 p-1 pl-1.5 pr-2 bg-[#1e293b] hover:bg-[#283548] border border-[#334155] rounded-xl transition-all cursor-pointer group"
+            >
+              <div className="w-6 h-6 rounded-lg bg-gradient-to-br from-blue-500 to-blue-600 flex items-center justify-center text-[10px] font-bold text-white shadow-sm">
+                {getInitials(user?.username)}
+              </div>
+              <span className="text-xs text-slate-200 font-medium max-w-[90px] truncate hidden md:block">
+                {user?.username || 'User'}
+              </span>
+              <ChevronDown className={clsx('w-3 h-3 text-slate-400 transition-transform duration-150', isMenuOpen && 'rotate-180')} />
+            </button>
 
-          {isMenuOpen && (
-            <div className="absolute right-0 mt-2 w-56 bg-[#1e293b] border border-[#334155] rounded-2xl shadow-xl shadow-black/40 py-2 z-50 animate-fade-in">
-              <div className="px-4 py-2.5 border-b border-[#334155]/60">
-                <div className="flex items-center justify-between mb-1">
-                  <p className="text-xs font-bold text-white truncate">{user?.username}</p>
-                  {user?.role && (
-                    <span className="text-[9px] uppercase font-bold tracking-wider px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-400 border border-blue-500/30 flex items-center gap-1">
-                      <Shield className="w-2.5 h-2.5" />
-                      {user.role}
-                    </span>
-                  )}
+            {isMenuOpen && (
+              <div className="absolute right-0 mt-2 w-56 bg-[#1e293b] border border-[#334155] rounded-2xl shadow-xl shadow-black/40 py-2 z-50 animate-fade-in">
+                <div className="px-4 py-2.5 border-b border-[#334155]/60">
+                  <div className="flex items-center justify-between mb-1">
+                    <p className="text-xs font-bold text-white truncate">{user?.username}</p>
+                    {user?.role && (
+                      <span className="text-[9px] uppercase font-bold tracking-wider px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-400 border border-blue-500/30 flex items-center gap-1">
+                        <Shield className="w-2.5 h-2.5" />
+                        {user.role}
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-[11px] text-slate-400 truncate">{user?.email}</p>
                 </div>
-                <p className="text-[11px] text-slate-400 truncate">{user?.email}</p>
-              </div>
 
-              <div className="px-2 pt-1.5">
-                <button
-                  onClick={handleLogout}
-                  className="w-full flex items-center gap-2 px-3 py-2 text-xs font-medium text-red-400 hover:text-red-300 hover:bg-red-500/10 rounded-xl transition-colors cursor-pointer"
-                >
-                  <LogOut className="w-3.5 h-3.5" />
-                  <span>Logout</span>
-                </button>
+                <div className="px-2 pt-1.5">
+                  <button
+                    onClick={handleLogout}
+                    className="w-full flex items-center gap-2 px-3 py-2 text-xs font-medium text-red-400 hover:text-red-300 hover:bg-red-500/10 rounded-xl transition-colors cursor-pointer"
+                  >
+                    <LogOut className="w-3.5 h-3.5" />
+                    <span>Logout</span>
+                  </button>
+                </div>
               </div>
-            </div>
-          )}
-        </div>
+            )}
+          </div>
+        )}
       </div>
     </header>
   );
