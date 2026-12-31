@@ -19,9 +19,7 @@ const SEARCH_TYPES = [
 
 const COLOR_MAP: Record<string, string> = {
   blue: 'bg-blue-600 text-white',
-  blue: 'bg-blue-600 text-white',
   emerald: 'bg-emerald-600 text-white',
-  blue: 'bg-blue-600 text-white',
 };
 
 function getScoreColor(score: number) {
