@@ -49,11 +49,12 @@ const Navbar: React.FC<NavbarProps> = ({ onUploadClick }) => {
   };
 
   return (
-    <header className="flex items-center h-14 px-4 bg-[#111827] border-b border-[#1e293b] flex-shrink-0 z-20">
+    <header className="flex items-center h-14 px-2 sm:px-4 gap-1 sm:gap-2 bg-[#111827] border-b border-[#1e293b] flex-shrink-0 z-20">
       {/* Left: sidebar toggle + logo */}
-      <div className="flex items-center gap-3 w-64 flex-shrink-0">
+      <div className="flex items-center gap-2 sm:gap-3 w-auto md:w-64 flex-shrink-0">
         <button
           onClick={() => setIsSidebarOpen(!isSidebarOpen)}
+          aria-label={isSidebarOpen ? 'Close sidebar' : 'Open sidebar'}
           className="p-1.5 hover:bg-[#1e293b] rounded-lg transition-colors group cursor-pointer"
           title="Toggle sidebar"
         >
@@ -64,7 +65,7 @@ const Navbar: React.FC<NavbarProps> = ({ onUploadClick }) => {
           <div className="w-7 h-7 bg-gradient-to-br from-blue-500 to-blue-600 rounded-lg flex items-center justify-center shadow-sm shadow-blue-500/40">
             <Brain className="w-4 h-4 text-white" />
           </div>
-          <span className="text-sm font-bold text-white tracking-tight">Shekhar AI Studio</span>
+          <span className="hidden min-[400px]:inline text-xs sm:text-sm font-bold text-white tracking-tight whitespace-nowrap">Shekhar AI Studio</span>
           <span className="hidden sm:block text-[10px] font-semibold text-blue-400 bg-blue-500/10 border border-blue-500/20 px-1.5 py-0.5 rounded-full">
             AI
           </span>
@@ -72,14 +73,17 @@ const Navbar: React.FC<NavbarProps> = ({ onUploadClick }) => {
       </div>
 
       {/* Center: tab navigation */}
-      <nav className="flex-1 flex items-center justify-center">
-        <div className="flex items-center gap-1 bg-[#1e293b] border border-[#334155] rounded-xl p-1">
+      <nav className="flex-1 min-w-0 flex items-center justify-center">
+        <div className="flex items-center gap-0.5 sm:gap-1 bg-[#1e293b] border border-[#334155] rounded-xl p-1">
           {tabs.map(({ id, label, icon: Icon }) => (
             <button
               key={id}
-              onClick={() => setActiveTab(id)}
+              onClick={() => {
+                setActiveTab(id);
+                if (window.matchMedia('(max-width: 767px)').matches) setIsSidebarOpen(false);
+              }}
               className={clsx(
-                'flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-sm font-medium transition-all duration-150 cursor-pointer',
+                'flex items-center gap-1.5 px-2 sm:px-4 py-1.5 rounded-lg text-sm font-medium transition-all duration-150 cursor-pointer',
                 activeTab === id
                   ? 'bg-blue-600 text-white shadow-sm shadow-blue-600/40'
                   : 'text-slate-400 hover:text-slate-200 hover:bg-white/5'
@@ -93,7 +97,7 @@ const Navbar: React.FC<NavbarProps> = ({ onUploadClick }) => {
       </nav>
 
       {/* Right: document context + upload + user menu */}
-      <div className="flex items-center gap-2.5 justify-end w-auto min-w-[260px]">
+      <div className="flex items-center gap-1.5 sm:gap-2.5 justify-end w-auto min-w-0 flex-shrink-0">
         {selectedDoc && (
           <div className="hidden lg:flex items-center gap-1.5 bg-[#1e293b] border border-[#334155] px-2.5 py-1.5 rounded-lg max-w-[150px]">
             <FileText className="w-3 h-3 text-blue-400 flex-shrink-0" />
@@ -104,7 +108,8 @@ const Navbar: React.FC<NavbarProps> = ({ onUploadClick }) => {
 
         <button
           onClick={onUploadClick}
-          className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 hover:bg-blue-500 text-white text-xs sm:text-sm font-medium rounded-xl transition-all shadow-sm shadow-blue-500/30 hover:shadow-blue-500/40 cursor-pointer"
+          aria-label="Upload documents"
+          className="flex items-center gap-1.5 px-2 sm:px-3 py-1.5 bg-blue-600 hover:bg-blue-500 text-white text-xs sm:text-sm font-medium rounded-xl transition-all shadow-sm shadow-blue-500/30 hover:shadow-blue-500/40 cursor-pointer"
         >
           <Upload className="w-3.5 h-3.5" />
           <span className="hidden sm:block">Upload</span>
@@ -114,6 +119,7 @@ const Navbar: React.FC<NavbarProps> = ({ onUploadClick }) => {
         <div className="relative" ref={menuRef}>
           <button
             onClick={() => setIsMenuOpen(!isMenuOpen)}
+            aria-label="Open account menu"
             className="flex items-center gap-2 p-1 pl-1.5 pr-2 bg-[#1e293b] hover:bg-[#283548] border border-[#334155] rounded-xl transition-all cursor-pointer group"
           >
             <div className="w-6 h-6 rounded-lg bg-gradient-to-br from-blue-500 to-blue-600 flex items-center justify-center text-[10px] font-bold text-white shadow-sm">

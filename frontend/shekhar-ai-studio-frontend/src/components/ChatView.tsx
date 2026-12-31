@@ -747,12 +747,12 @@ const ChatView: React.FC = () => {
   return (
     <div className="flex flex-col h-full bg-[#0f172a]">
       {/* ── Chat header ── */}
-      <div className="flex items-center justify-between px-6 py-3 border-b border-[#1e293b] flex-shrink-0 bg-[#111827]">
-        <div className="flex items-center gap-2.5">
+      <div className="flex items-center justify-between gap-2 px-3 sm:px-6 py-3 border-b border-[#1e293b] flex-shrink-0 bg-[#111827]">
+        <div className="flex items-center gap-2.5 min-w-0">
           <div className="w-6 h-6 bg-gradient-to-br from-blue-500 to-blue-600 rounded-lg flex items-center justify-center">
             <Sparkles className="w-3 h-3 text-white" />
           </div>
-          <span className="text-sm font-semibold text-white">
+          <span className="text-sm font-semibold text-white truncate">
             {selectedDoc ? selectedDoc.filename : 'All Documents'}
           </span>
           {selectedDoc && (
@@ -762,12 +762,13 @@ const ChatView: React.FC = () => {
           )}
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-1 sm:gap-3 flex-shrink-0">
           {/* Web search toggle */}
           <button
             onClick={() => setWebSearchEnabled(!webSearchEnabled)}
+            aria-label={webSearchEnabled ? 'Disable web search' : 'Enable web search'}
             className={clsx(
-              'flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg border transition-all cursor-pointer',
+              'flex items-center gap-1.5 text-xs px-2 sm:px-3 py-1.5 rounded-lg border transition-all cursor-pointer',
               webSearchEnabled
                 ? 'bg-blue-500/15 border-blue-500/30 text-blue-400 hover:bg-blue-500/20'
                 : 'bg-[#1e293b] border-[#334155] text-slate-400 hover:text-white'
@@ -775,14 +776,15 @@ const ChatView: React.FC = () => {
             title={webSearchEnabled ? 'Web search ON — click to disable' : 'Web search OFF — click to enable'}
           >
             <Globe className="w-3 h-3" />
-            {webSearchEnabled ? 'Web search' : 'Web off'}
+            <span className="hidden sm:inline">{webSearchEnabled ? 'Web search' : 'Web off'}</span>
           </button>
 
           {/* Streaming toggle */}
           <button
             onClick={() => setStreamingMode(!streamingMode)}
+            aria-label={streamingMode ? 'Disable streaming' : 'Enable streaming'}
             className={clsx(
-              'flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg border transition-all cursor-pointer',
+              'flex items-center gap-1.5 text-xs px-2 sm:px-3 py-1.5 rounded-lg border transition-all cursor-pointer',
               streamingMode
                 ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/20'
                 : 'bg-[#1e293b] border-[#334155] text-slate-400 hover:text-white'
@@ -790,24 +792,25 @@ const ChatView: React.FC = () => {
             title={streamingMode ? 'Streaming ON — click to disable' : 'Streaming OFF — click to enable'}
           >
             {streamingMode
-              ? <><Wifi className="w-3 h-3" /> Streaming</>
-              : <><WifiOff className="w-3 h-3" /> Normal</>}
+              ? <><Wifi className="w-3 h-3" /><span className="hidden sm:inline">Streaming</span></>
+              : <><WifiOff className="w-3 h-3" /><span className="hidden sm:inline">Normal</span></>}
           </button>
 
           {/* New chat */}
           {messages.length > 0 && (
             <button
               onClick={handleNewChat}
-              className="flex items-center gap-1.5 text-xs text-slate-400 hover:text-white border border-[#334155] hover:border-[#475569] px-3 py-1.5 rounded-lg transition-colors cursor-pointer"
+              aria-label="Start a new chat"
+              className="flex items-center gap-1.5 text-xs text-slate-400 hover:text-white border border-[#334155] hover:border-[#475569] px-2 sm:px-3 py-1.5 rounded-lg transition-colors cursor-pointer"
             >
-              <RotateCcw className="w-3 h-3" /> New chat
+              <RotateCcw className="w-3 h-3" /><span className="hidden sm:inline">New chat</span>
             </button>
           )}
         </div>
       </div>
 
       {/* ── Messages area ── */}
-      <div ref={chatContainerRef} onScroll={handleScroll} className="flex-1 overflow-y-auto px-6 py-6 space-y-5">
+      <div ref={chatContainerRef} onScroll={handleScroll} className="flex-1 overflow-y-auto px-3 sm:px-6 py-4 sm:py-6 space-y-5">
         {/* Welcome screen */}
         {messages.length === 0 && showTemplates && (
           <div className="animate-fade-in max-w-2xl mx-auto">
@@ -869,7 +872,7 @@ const ChatView: React.FC = () => {
       </div>
 
       {/* ── Input area ── */}
-      <div className="px-6 py-4 border-t border-[#1e293b] flex-shrink-0 bg-[#111827]">
+      <div className="chat-composer px-3 sm:px-6 pt-3 sm:pt-4 border-t border-[#1e293b] flex-shrink-0 bg-[#111827]">
         {/* Streaming status */}
         {isStreaming && (
           <div className="flex items-center gap-2 mb-2">

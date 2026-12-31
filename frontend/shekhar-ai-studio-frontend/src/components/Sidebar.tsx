@@ -229,7 +229,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ onUploadClick }) => {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={() => setIsSidebarOpen(false)}
-            className="fixed inset-0 bg-slate-950/70 backdrop-blur-xs z-30 md:hidden"
+            className="fixed inset-x-0 bottom-0 top-14 bg-slate-950/70 backdrop-blur-xs z-30 md:hidden"
             aria-hidden="true"
           />
         )}
@@ -237,8 +237,8 @@ export const Sidebar: React.FC<SidebarProps> = ({ onUploadClick }) => {
 
       <aside
         className={clsx(
-          'flex flex-col h-full bg-slate-900 border-r border-slate-800 transition-all duration-250 ease-in-out flex-shrink-0 z-30 md:static fixed inset-y-0 left-0 top-14 md:top-0',
-          isSidebarOpen ? 'w-72 shadow-2xl md:shadow-none' : 'w-0 -translate-x-full md:translate-x-0 overflow-hidden border-r-0'
+          'flex flex-col h-[calc(100dvh-3.5rem)] md:h-full bg-slate-900 border-r border-slate-800 transition-all duration-250 ease-in-out flex-shrink-0 z-30 md:static fixed bottom-0 left-0 top-14 md:top-0',
+          isSidebarOpen ? 'w-72 max-w-[calc(100vw-2rem)] shadow-2xl md:shadow-none' : 'w-0 -translate-x-full md:translate-x-0 overflow-hidden border-r-0'
         )}
       >
         {/* Sidebar Mode Tabs */}

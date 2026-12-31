@@ -27,6 +27,22 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
+.app-shell {
+  height: 100vh;
+  height: 100dvh;
+}
+
+.chat-composer {
+  padding-bottom: 0.75rem;
+  padding-bottom: calc(0.75rem + env(safe-area-inset-bottom));
+}
+
+@media (min-width: 640px) {
+  .chat-composer {
+    padding-bottom: 1rem;
+  }
+}
+
 /* ─── Scrollbars ─── */
 ::-webkit-scrollbar { width: 5px; height: 5px; }
 ::-webkit-scrollbar-track { background: transparent; }

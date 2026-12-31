@@ -16,7 +16,7 @@ import Login from './pages/Login';
 import Register from './pages/Register';
 
 const Dashboard: React.FC = () => {
-  const { activeTab, fetchDocuments } = useDocumentStore();
+  const { activeTab, fetchDocuments, setIsSidebarOpen } = useDocumentStore();
   const { loadChats } = useConversationStore();
   const token = useAuthStore((state) => state.token);
   const user = useAuthStore((state) => state.user);
@@ -29,15 +29,23 @@ const Dashboard: React.FC = () => {
     }
   }, [token, user, fetchDocuments, loadChats]);
 
+  useEffect(() => {
+    const mobileViewport = window.matchMedia('(max-width: 767px)');
+    const syncSidebar = () => setIsSidebarOpen(!mobileViewport.matches);
+    syncSidebar();
+    mobileViewport.addEventListener('change', syncSidebar);
+    return () => mobileViewport.removeEventListener('change', syncSidebar);
+  }, [setIsSidebarOpen]);
+
   return (
-    <div className="flex flex-col h-screen overflow-hidden bg-[#0f172a]">
+    <div className="app-shell flex flex-col overflow-hidden bg-[#0f172a]">
       <Navbar onUploadClick={() => setIsUploadOpen(true)} />
 
       <div className="flex flex-1 overflow-hidden">
         <Sidebar onUploadClick={() => setIsUploadOpen(true)} />
 
         {/* Main content */}
-        <main className="flex-1 overflow-hidden">
+        <main className="min-w-0 flex-1 overflow-hidden">
           {activeTab === 'chat' && <ChatView />}
           {activeTab === 'search' && <SearchView />}
           {activeTab === 'chunks' && <ChunksView />}

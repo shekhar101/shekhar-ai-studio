@@ -156,10 +156,10 @@ const ChunksView: React.FC = () => {
   return (
     <div className="flex flex-col h-full overflow-hidden bg-[#0f172a]">
       {/* Header */}
-      <div className="px-6 py-4 border-b border-[#1e293b] flex-shrink-0 bg-[#111827]">
+      <div className="px-3 sm:px-6 py-4 border-b border-[#1e293b] flex-shrink-0 bg-[#111827]">
         {/* Title row */}
         <div className="flex items-center justify-between mb-3">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 min-w-0">
             <div className="w-7 h-7 bg-blue-500/20 rounded-lg flex items-center justify-center">
               <Layers className="w-3.5 h-3.5 text-blue-400" />
             </div>
@@ -227,7 +227,7 @@ const ChunksView: React.FC = () => {
       </div>
 
       {/* Chunk list */}
-      <div className="flex-1 overflow-y-auto p-6">
+      <div className="flex-1 overflow-y-auto p-3 sm:p-6">
         {!hasLoaded && !isLoading && (
           <div className="flex flex-col items-center justify-center h-full text-center">
             <div className="w-20 h-20 bg-[#1e293b] rounded-2xl flex items-center justify-center mb-5 border border-[#334155]">

@@ -147,16 +147,16 @@ const SearchView: React.FC = () => {
   return (
     <div className="flex flex-col h-full overflow-hidden bg-[#0f172a]">
       {/* Search header */}
-      <div className="px-6 py-4 border-b border-[#1e293b] flex-shrink-0 bg-[#111827]">
+      <div className="px-3 sm:px-6 py-4 border-b border-[#1e293b] flex-shrink-0 bg-[#111827]">
         {/* Title row */}
         <div className="flex items-center justify-between mb-3">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 min-w-0">
             <div className="w-7 h-7 bg-blue-500/20 rounded-lg flex items-center justify-center">
               <Search className="w-3.5 h-3.5 text-blue-400" />
             </div>
-            <h2 className="text-sm font-semibold text-white">Semantic Search</h2>
+            <h2 className="text-sm font-semibold text-white whitespace-nowrap">Semantic Search</h2>
             {selectedDoc && (
-              <span className="text-xs bg-blue-500/15 text-blue-400 px-2 py-0.5 rounded-full border border-blue-500/25">
+              <span className="hidden sm:block text-xs bg-blue-500/15 text-blue-400 px-2 py-0.5 rounded-full border border-blue-500/25 truncate max-w-32">
                 {selectedDoc.filename}
               </span>
             )}
@@ -276,7 +276,7 @@ const SearchView: React.FC = () => {
       </div>
 
       {/* Results */}
-      <div className="flex-1 overflow-y-auto p-6">
+      <div className="flex-1 overflow-y-auto p-3 sm:p-6">
         {!results && !isSearching && (
           <div className="flex flex-col items-center justify-center h-full text-center">
             <div className="w-20 h-20 bg-[#1e293b] rounded-2xl flex items-center justify-center mb-5 border border-[#334155]">
@@ -305,8 +305,8 @@ const SearchView: React.FC = () => {
         {results && !isSearching && (
           <div>
             {/* Results summary bar */}
-            <div className="flex items-center justify-between mb-4 pb-4 border-b border-[#1e293b]">
-              <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-4 pb-4 border-b border-[#1e293b]">
+              <div className="flex items-center gap-2 min-w-0">
                 <div className="flex items-center gap-2">
                   <BarChart2 className="w-4 h-4 text-blue-400" />
                   <span className="text-sm font-medium text-white">
@@ -314,7 +314,7 @@ const SearchView: React.FC = () => {
                   </span>
                 </div>
                 <span className="text-slate-500 text-sm">for</span>
-                <span className="text-sm font-semibold text-blue-400">"{results.query}"</span>
+                <span className="text-sm font-semibold text-blue-400 truncate max-w-[45vw]">"{results.query}"</span>
               </div>
 
               <div className="flex items-center gap-2">
