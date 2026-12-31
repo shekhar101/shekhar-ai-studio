@@ -41,7 +41,7 @@ function getFileIcon(name: string) {
 const UploadDialog: React.FC<UploadDialogProps> = ({ isOpen, onClose }) => {
   const [files, setFiles] = useState<UploadingFile[]>([]);
   const [isUploading, setIsUploading] = useState(false);
-  const { fetchDocuments } = useDocumentStore();
+  const { fetchDocuments, setSelectedDocumentId } = useDocumentStore();
 
   const onDrop = useCallback((accepted: File[]) => {
     const newFiles: UploadingFile[] = accepted.map((f) => ({
@@ -67,6 +67,7 @@ const UploadDialog: React.FC<UploadDialogProps> = ({ isOpen, onClose }) => {
     const pending = files.filter((f) => f.status === 'pending');
     if (pending.length === 0) return;
     setIsUploading(true);
+    const successfulNames: string[] = [];
 
     await Promise.all(
       pending.map(async (uf) => {
@@ -75,6 +76,7 @@ const UploadDialog: React.FC<UploadDialogProps> = ({ isOpen, onClose }) => {
           const res = await documentApi.upload(uf.file, (pct) => {
             setFiles((prev) => prev.map((f) => (f.id === uf.id ? { ...f, progress: pct } : f)));
           });
+          successfulNames.push(res.data.fileName || uf.file.name);
           setFiles((prev) =>
             prev.map((f) =>
               f.id === uf.id ? { ...f, status: 'done', progress: 100, result: res.data } : f
@@ -89,7 +91,15 @@ const UploadDialog: React.FC<UploadDialogProps> = ({ isOpen, onClose }) => {
 
     setIsUploading(false);
     await fetchDocuments();
-    const successCount = files.filter((f) => f.status !== 'error').length;
+    const latestSuccess = [...successfulNames].reverse()
+      .map((name) => useDocumentStore.getState().documents.find((doc) => doc.filename === name))
+      .find((doc) => doc !== undefined);
+
+    if (latestSuccess) {
+      setSelectedDocumentId(latestSuccess.id);
+    }
+
+    const successCount = successfulNames.length;
     if (successCount > 0) toast.success(`${successCount} document(s) uploaded & indexed`);
   };
 

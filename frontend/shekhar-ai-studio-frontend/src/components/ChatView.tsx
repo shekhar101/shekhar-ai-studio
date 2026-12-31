@@ -433,9 +433,12 @@ const ChatView: React.FC<ChatViewProps> = ({ onUploadClick }) => {
   const { selectedDocumentId, documents } = useDocumentStore();
   const {
     activeConversationId,
+    chatResetKey,
     messages: allMessages,
     streamingMode,
     webSearchEnabled,
+    setStreamingMode,
+    setWebSearchEnabled,
     appendMessage,
     updateLastMessageContent,
     updateMessageMetadata,
@@ -456,6 +459,11 @@ const ChatView: React.FC<ChatViewProps> = ({ onUploadClick }) => {
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
   const selectedDoc = documents.find((d) => d.id === selectedDocumentId);
+
+  useEffect(() => {
+    setShowTemplates(true);
+    setInput('');
+  }, [chatResetKey]);
 
   const handleScroll = useCallback(() => {
     const el = chatContainerRef.current;
@@ -749,6 +757,35 @@ const ChatView: React.FC<ChatViewProps> = ({ onUploadClick }) => {
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-[#0f172a]">
+      <div className="flex items-center justify-end gap-2 px-3 sm:px-6 py-2 border-b border-slate-800/60 flex-shrink-0">
+        <button
+          onClick={() => setWebSearchEnabled(!webSearchEnabled)}
+          aria-label={webSearchEnabled ? 'Disable web search' : 'Enable web search'}
+          className={clsx(
+            'flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-lg border transition-all cursor-pointer',
+            webSearchEnabled
+              ? 'bg-blue-500/15 border-blue-500/30 text-blue-400'
+              : 'bg-slate-900/70 border-slate-700 text-slate-400 hover:text-white'
+          )}
+        >
+          <Globe className="w-3 h-3" />
+          <span>{webSearchEnabled ? 'Web on' : 'Web off'}</span>
+        </button>
+
+        <button
+          onClick={() => setStreamingMode(!streamingMode)}
+          aria-label={streamingMode ? 'Disable streaming' : 'Enable streaming'}
+          className={clsx(
+            'flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-lg border transition-all cursor-pointer',
+            streamingMode
+              ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-400'
+              : 'bg-slate-900/70 border-slate-700 text-slate-400 hover:text-white'
+          )}
+        >
+          {streamingMode ? <Wifi className="w-3 h-3" /> : <WifiOff className="w-3 h-3" />}
+          <span>{streamingMode ? 'Streaming' : 'Normal'}</span>
+        </button>
+      </div>
 
       {/* ── Messages area ── */}
       <div ref={chatContainerRef} onScroll={handleScroll} className="min-h-0 flex-1 overflow-y-auto px-3 sm:px-6 py-4 sm:py-6 space-y-5">

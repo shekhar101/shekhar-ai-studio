@@ -183,7 +183,7 @@ const ChatItem: React.FC<{
           <button
             onClick={handleStartEdit}
             aria-label="Rename conversation"
-            className="p-1 rounded-lg transition-all text-xs opacity-0 group-hover:opacity-100 hover:bg-slate-800 text-slate-400 hover:text-blue-300 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-blue-500"
+            className="p-1 rounded-lg transition-all text-xs opacity-100 md:opacity-0 md:group-hover:opacity-100 hover:bg-slate-800 text-slate-400 hover:text-blue-300 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-blue-500"
             title="Rename chat"
           >
             <Edit2 className="w-3 h-3" />
@@ -195,7 +195,7 @@ const ChatItem: React.FC<{
               'p-1 rounded-lg transition-all text-xs cursor-pointer focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-red-500',
               confirmDelete
                 ? 'bg-red-500/20 text-red-400 px-2 font-medium opacity-100'
-                : 'opacity-0 group-hover:opacity-100 hover:bg-red-500/10 hover:text-red-400 text-slate-400'
+                : 'opacity-100 md:opacity-0 md:group-hover:opacity-100 hover:bg-red-500/10 hover:text-red-400 text-slate-400'
             )}
             title="Delete chat"
           >

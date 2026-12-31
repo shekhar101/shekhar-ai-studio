@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import {
   Bot, PanelLeft, FileText, ChevronRight, MessageSquare, Search, Layers,
-  Globe, Wifi, WifiOff,
+  MessageSquarePlus,
   LogOut, Shield, ChevronDown
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
@@ -15,7 +15,7 @@ interface NavbarProps {}
 
 const Navbar: React.FC<NavbarProps> = () => {
   const { activeTab, setActiveTab, isSidebarOpen, setIsSidebarOpen, documents, selectedDocumentId } = useDocumentStore();
-  const { streamingMode, setStreamingMode, webSearchEnabled, setWebSearchEnabled } = useConversationStore();
+  const { newChat } = useConversationStore();
   const { user, logout } = useAuthStore();
   const navigate = useNavigate();
 
@@ -66,67 +66,59 @@ const Navbar: React.FC<NavbarProps> = () => {
 
       <div className="flex min-w-0 ml-1 items-center">
         <div className="flex items-center gap-2">
+          <h1 className="text-sm font-semibold text-white whitespace-nowrap">Shekhar AI</h1>
           <div className="w-7 h-7 bg-gradient-to-br from-blue-500 to-blue-600 rounded-lg flex items-center justify-center shadow-sm shadow-blue-500/30">
             <Bot className="w-4 h-4 text-white" />
           </div>
-          <h1 className="text-sm font-semibold text-white whitespace-nowrap">Shekhar AI</h1>
         </div>
       </div>
 
-      <nav role="tablist" aria-label="Workspace views" className="absolute left-1/2 -translate-x-1/2 flex items-center gap-1 bg-slate-950/70 border border-slate-700/80 rounded-xl p-1 flex-shrink-0">
-        {tabs.map(({ id, label, icon: Icon }) => (
-          <button
-            key={id}
-            role="tab"
-            aria-selected={activeTab === id}
-            onClick={() => {
-              setActiveTab(id);
-              if (window.matchMedia('(max-width: 767px)').matches) setIsSidebarOpen(false);
-            }}
-            className={clsx(
-              'flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all duration-200 cursor-pointer active:scale-[0.96]',
-              activeTab === id
-                ? 'bg-gradient-to-r from-blue-600 to-blue-500 text-white shadow-lg shadow-blue-600/20'
-                : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
-            )}
-          >
-            <Icon className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">{label}</span>
-          </button>
-        ))}
-      </nav>
-
       <div className="flex-1" />
 
-      {/* Right: document context + upload + user menu */}
-      <div className="flex items-center gap-1.5 sm:gap-2.5 justify-end w-auto min-w-0 flex-shrink-0">
-        <button
-          onClick={() => setWebSearchEnabled(!webSearchEnabled)}
-          aria-label={webSearchEnabled ? 'Disable web search' : 'Enable web search'}
-          className={clsx(
-            'flex items-center gap-1.5 text-xs px-2 sm:px-3 py-1.5 rounded-lg border transition-all cursor-pointer',
-            webSearchEnabled
-              ? 'bg-blue-500/15 border-blue-500/30 text-blue-400'
-              : 'bg-[#1e293b] border-[#334155] text-slate-400 hover:text-white'
-          )}
-        >
-          <Globe className="w-3 h-3" />
-          <span className="hidden sm:inline">{webSearchEnabled ? 'Web on' : 'Web off'}</span>
-        </button>
+      {/* Right: workspace controls and account */}
+      <div className="flex items-center gap-1.5 sm:gap-2 justify-end w-auto min-w-0 flex-shrink-0">
+        <div className="flex items-center gap-0.5 sm:gap-1 bg-slate-950/70 border border-slate-700/80 rounded-xl p-1 shadow-inner shadow-black/10">
+          <button
+            onClick={() => {
+              newChat();
+              setActiveTab('chat');
+              if (window.matchMedia('(max-width: 767px)').matches) setIsSidebarOpen(false);
+            }}
+            aria-label="Start a new chat"
+            title="New chat"
+            className="flex items-center justify-center w-8 h-8 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800/80 transition-all cursor-pointer active:scale-95"
+          >
+            <MessageSquarePlus className="w-4 h-4" />
+          </button>
 
-        <button
-          onClick={() => setStreamingMode(!streamingMode)}
-          aria-label={streamingMode ? 'Disable streaming' : 'Enable streaming'}
-          className={clsx(
-            'flex items-center gap-1.5 text-xs px-2 sm:px-3 py-1.5 rounded-lg border transition-all cursor-pointer',
-            streamingMode
-              ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-400'
-              : 'bg-[#1e293b] border-[#334155] text-slate-400 hover:text-white'
-          )}
-        >
-          {streamingMode ? <Wifi className="w-3 h-3" /> : <WifiOff className="w-3 h-3" />}
-          <span className="hidden sm:inline">{streamingMode ? 'Streaming' : 'Normal'}</span>
-        </button>
+          <div className="mx-0.5 h-5 w-px bg-slate-700/80" />
+
+          <nav role="tablist" aria-label="Workspace views" className="flex items-center gap-0.5">
+            {tabs.map(({ id, label, icon: Icon }) => (
+              <button
+                key={id}
+                role="tab"
+                aria-selected={activeTab === id}
+                onClick={() => {
+                  setActiveTab(id);
+                  if (window.matchMedia('(max-width: 767px)').matches) setIsSidebarOpen(false);
+                }}
+                className={clsx(
+                  'flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all duration-200 cursor-pointer active:scale-[0.96]',
+                  activeTab === id
+                    ? 'bg-gradient-to-r from-blue-600 to-blue-500 text-white shadow-lg shadow-blue-600/20'
+                    : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
+                )}
+              >
+                <Icon className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">{label}</span>
+              </button>
+            ))}
+          </nav>
+
+          <div className="mx-0.5 h-5 w-px bg-slate-700/80" />
+
+        </div>
 
         {selectedDoc && (
           <div className="hidden lg:flex items-center gap-1.5 bg-[#1e293b] border border-[#334155] px-2.5 py-1.5 rounded-lg max-w-[150px]">

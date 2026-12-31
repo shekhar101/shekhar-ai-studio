@@ -6,6 +6,7 @@ import { useAuthStore } from './authStore';
 interface ConversationState {
   conversations: Conversation[];
   activeConversationId: string;
+  chatResetKey: number;
   messages: Record<string, ConversationMessage[]>;
   streamingMode: boolean;
   webSearchEnabled: boolean;
@@ -41,6 +42,7 @@ const initialConversationId = crypto.randomUUID();
 export const useConversationStore = create<ConversationState>((set, get) => ({
   conversations: [],
   activeConversationId: initialConversationId,
+  chatResetKey: 0,
   messages: {},
   streamingMode: true,
   webSearchEnabled: false,
@@ -102,6 +104,7 @@ export const useConversationStore = create<ConversationState>((set, get) => ({
     set((state) => ({
       activeConversationId: newId,
       messages: { ...state.messages, [newId]: [] },
+      chatResetKey: state.chatResetKey + 1,
     }));
   },
 
