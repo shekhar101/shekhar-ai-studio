@@ -69,7 +69,7 @@ const Navbar: React.FC<NavbarProps> = () => {
           <div className="w-7 h-7 bg-gradient-to-br from-blue-500 to-blue-600 rounded-lg flex items-center justify-center shadow-sm shadow-blue-500/30">
             <Bot className="w-4 h-4 text-white" />
           </div>
-          <h1 className="text-sm font-semibold text-white whitespace-nowrap">Shekhar AI Studio</h1>
+          <h1 className="text-sm font-semibold text-white whitespace-nowrap">Shekhar AI</h1>
         </div>
       </div>
 
