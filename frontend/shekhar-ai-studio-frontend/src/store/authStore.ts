@@ -80,9 +80,12 @@ export const useAuthStore = create<AuthState>()(
       name: 'docmind-auth',
       storage: createJSONStorage(() => localStorage),
       partialize: (state) => authEnabled ? ({ user: state.user, token: state.token }) : ({}),
-      merge: (persistedState, currentState) => authEnabled
-        ? { ...currentState, ...persistedState }
-        : currentState,
+      merge: (persistedState, currentState) => {
+        if (!authEnabled || persistedState === null || typeof persistedState !== 'object') {
+          return currentState;
+        }
+        return Object.assign({}, currentState, persistedState);
+      },
     }
   )
 );
