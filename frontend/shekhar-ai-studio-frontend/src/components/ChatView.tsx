@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
+import axios from 'axios';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import Prism from 'prismjs';
@@ -17,6 +18,7 @@ import 'prismjs/components/prism-markdown';
 import {
   Send, Bot, User, Loader2, ChevronDown, ChevronUp, FileText,
   Zap, Sparkles, RotateCcw, Square, Copy, Check, Wifi, WifiOff,
+  Globe,
 } from 'lucide-react';
 import { chatApi } from '../services/api';
 import { useDocumentStore } from '../store/documentStore';
@@ -247,6 +249,8 @@ const MarkdownContent: React.FC<{ content: string; isStreaming?: boolean }> = ({
 /* ─── Citation card ─────────────────────────────────────────────── */
 const CitationCard: React.FC<{ citation: CitationDto; index: number }> = ({ citation, index }) => {
   const [expanded, setExpanded] = useState(false);
+  const webUrl = typeof citation.metadata?.url === 'string' ? citation.metadata.url : null;
+  const isWebSource = citation.metadata?.sourceType === 'web';
   const score = citation.similarityScore ?? 0;
   const pct = (score * 100).toFixed(0);
   const barColor = score >= 0.8 ? 'bg-emerald-500' : score >= 0.6 ? 'bg-amber-500' : 'bg-red-500';
@@ -266,20 +270,34 @@ const CitationCard: React.FC<{ citation: CitationDto; index: number }> = ({ cita
         </span>
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-1.5">
-            <FileText className={clsx('w-3 h-3 flex-shrink-0', extColors[ext ?? ''] ?? 'text-slate-400')} />
+            {isWebSource
+              ? <Globe className="w-3 h-3 flex-shrink-0 text-blue-400" />
+              : <FileText className={clsx('w-3 h-3 flex-shrink-0', extColors[ext ?? ''] ?? 'text-slate-400')} />}
             <p className="text-xs text-slate-200 font-medium truncate">{citation.fileName}</p>
             {citation.pageNumber && <span className="text-xs text-slate-500 flex-shrink-0">p.{citation.pageNumber}</span>}
           </div>
-          {/* Similarity bar */}
-          <div className="flex items-center gap-2 mt-1">
-            <div className="flex-1 h-1 bg-[#1e293b] rounded-full overflow-hidden">
-              <div className={clsx('h-1 rounded-full', barColor)} style={{ width: `${pct}%` }} />
+          {!isWebSource && (
+            <div className="flex items-center gap-2 mt-1">
+              <div className="flex-1 h-1 bg-[#1e293b] rounded-full overflow-hidden">
+                <div className={clsx('h-1 rounded-full', barColor)} style={{ width: `${pct}%` }} />
+              </div>
+              <span className={clsx('text-[10px] font-bold flex-shrink-0', textColor)}>{pct}%</span>
             </div>
-            <span className={clsx('text-[10px] font-bold flex-shrink-0', textColor)}>{pct}%</span>
-          </div>
+          )}
         </div>
         {expanded ? <ChevronUp className="w-3.5 h-3.5 text-slate-500 flex-shrink-0" /> : <ChevronDown className="w-3.5 h-3.5 text-slate-500 flex-shrink-0" />}
       </button>
+      {webUrl && (
+        <a
+          href={webUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          title={webUrl}
+          className="block px-3 pb-2 text-[10px] leading-relaxed text-blue-400 hover:text-blue-300 underline underline-offset-2 break-all"
+        >
+          {webUrl}
+        </a>
+      )}
       {expanded && (
         <div className="px-3 pb-3 pt-0 border-t border-[#1e293b] animate-fade-in">
           <p className="text-xs text-slate-400 leading-relaxed mt-2">{citation.snippet}</p>
@@ -426,6 +444,7 @@ const ChatView: React.FC = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [isStreaming, setIsStreaming] = useState(false);
   const [showTemplates, setShowTemplates] = useState(true);
+  const [webSearchEnabled, setWebSearchEnabled] = useState(false);
 
   const abortRef = useRef<AbortController | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -482,6 +501,9 @@ const ChatView: React.FC = () => {
           documentId: selectedDocumentId ?? undefined,
           topK: 5,
           conversationId: convId,
+          webSearch: webSearchEnabled,
+          webSearchMaxResults: 5,
+          timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
         },
         controller.signal
       );
@@ -502,6 +524,7 @@ const ChatView: React.FC = () => {
       const decoder = new TextDecoder();
       let buffer = '';
       let accumulated = '';
+      let webCitations: CitationDto[] = [];
       let streamEnded = false;
       let lastRenderTime = 0;
       const THROTTLE_MS = 35; // 35ms buffer to avoid excessive React renders on individual tokens
@@ -534,8 +557,12 @@ const ChatView: React.FC = () => {
 
             const lines = block.split(/\r?\n/);
             const dataLines: string[] = [];
+            let eventName = 'message';
 
             for (const line of lines) {
+              if (line.startsWith('event:')) {
+                eventName = line.slice(6).trim();
+              }
               if (line.startsWith('data:')) {
                 const data = line.slice(5);
                 dataLines.push(data);
@@ -547,6 +574,15 @@ const ChatView: React.FC = () => {
               if (eventData.trim() === '[DONE]') {
                 streamEnded = true;
                 break;
+              }
+              if (eventName === 'error') {
+                throw new Error(eventData);
+              }
+              if (eventName === 'sources') {
+                const parsed: unknown = JSON.parse(eventData);
+                if (!Array.isArray(parsed)) throw new Error('Invalid web source data');
+                webCitations = parsed as CitationDto[];
+                continue;
               }
               accumulated += eventData;
             }
@@ -603,9 +639,10 @@ const ChatView: React.FC = () => {
 
       // Attach citations once similarity search finishes in background
       const simRes = await citationPromise;
-      if (simRes?.data?.matches?.length) {
+      const citations = [...(simRes?.data?.matches || []), ...webCitations];
+      if (citations.length) {
         await updateMessageMetadata(convId, assistantMsgId, {
-          citations: simRes.data.matches,
+          citations,
           responseTimeMs,
           isStreaming: false,
         });
@@ -628,7 +665,7 @@ const ChatView: React.FC = () => {
       setIsStreaming(false);
       abortRef.current = null;
     }
-  }, [selectedDocumentId, appendMessage, updateLastMessageContent, updateMessageMetadata]);
+  }, [selectedDocumentId, webSearchEnabled, appendMessage, updateLastMessageContent, updateMessageMetadata]);
 
   /* ── Normal query handler ── */
   const sendNormal = useCallback(async (question: string, convId: string) => {
@@ -639,18 +676,23 @@ const ChatView: React.FC = () => {
         documentId: selectedDocumentId ?? undefined,
         topK: 5,
         conversationId: convId,
+        webSearch: webSearchEnabled,
+        webSearchMaxResults: 5,
+        timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       });
 
       await appendMessage(convId, {
         id: crypto.randomUUID(),
         messageType: 'ASSISTANT',
         content: res.data.answer,
-        citations: res.data.citations,
+        citations: [...(res.data.citations || []), ...(res.data.webCitations || [])],
         responseTimeMs: res.data.responseTimeMs,
         createdAt: new Date().toISOString(),
       });
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Something went wrong';
+      const msg = axios.isAxiosError(err) && typeof err.response?.data?.message === 'string'
+        ? err.response.data.message
+        : err instanceof Error ? err.message : 'Something went wrong';
       toast.error(msg);
       await appendMessage(convId, {
         id: crypto.randomUUID(),
@@ -661,7 +703,7 @@ const ChatView: React.FC = () => {
     } finally {
       setIsLoading(false);
     }
-  }, [selectedDocumentId, appendMessage]);
+  }, [selectedDocumentId, webSearchEnabled, appendMessage]);
 
   /* ── Send dispatcher ── */
   const sendMessage = useCallback(async (question: string) => {
@@ -721,6 +763,21 @@ const ChatView: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-3">
+          {/* Web search toggle */}
+          <button
+            onClick={() => setWebSearchEnabled(!webSearchEnabled)}
+            className={clsx(
+              'flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg border transition-all cursor-pointer',
+              webSearchEnabled
+                ? 'bg-blue-500/15 border-blue-500/30 text-blue-400 hover:bg-blue-500/20'
+                : 'bg-[#1e293b] border-[#334155] text-slate-400 hover:text-white'
+            )}
+            title={webSearchEnabled ? 'Web search ON — click to disable' : 'Web search OFF — click to enable'}
+          >
+            <Globe className="w-3 h-3" />
+            {webSearchEnabled ? 'Web search' : 'Web off'}
+          </button>
+
           {/* Streaming toggle */}
           <button
             onClick={() => setStreamingMode(!streamingMode)}

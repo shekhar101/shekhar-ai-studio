@@ -9,6 +9,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.codec.ServerSentEvent;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import reactor.core.publisher.Flux;
@@ -53,7 +54,7 @@ public class ChatController {
 
     @PostMapping(value = "/stream", produces = org.springframework.http.MediaType.TEXT_EVENT_STREAM_VALUE)
     @Operation(summary = "Stream real-time Q&A answer tokens via Server-Sent Events (SSE)")
-    public Flux<String> streamQuestion(
+    public Flux<ServerSentEvent<String>> streamQuestion(
             @Valid @RequestBody ChatRequestDto requestDto,
             Authentication authentication
     ){

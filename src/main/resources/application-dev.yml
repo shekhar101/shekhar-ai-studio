@@ -51,6 +51,10 @@ app:
 #    chunk-overlap: 100
     top-k: 5
     similarity-threshold: 0.0
+  web-search:
+    api-key: ${TAVILY_API_KEY:}
+    max-results: ${WEB_SEARCH_MAX_RESULTS:5}
+    timeout-seconds: ${WEB_SEARCH_TIMEOUT_SECONDS:10}
 
   cors:
     allowed-origins: "*"

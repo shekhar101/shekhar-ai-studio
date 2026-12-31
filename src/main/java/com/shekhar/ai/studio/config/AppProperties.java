@@ -15,7 +15,18 @@ import org.springframework.context.annotation.Configuration;
 public class AppProperties {
 
     private RagProperties rag = new RagProperties();
+    private WebSearchProperties webSearch = new WebSearchProperties();
     private CorsProperties cors = new CorsProperties();
+
+    @Getter
+    @Setter
+    @AllArgsConstructor
+    @NoArgsConstructor
+    public static class WebSearchProperties {
+        private String apiKey = "";
+        private int maxResults = 5;
+        private int timeoutSeconds = 10;
+    }
 
 
     @Getter
