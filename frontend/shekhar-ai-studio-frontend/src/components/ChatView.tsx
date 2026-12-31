@@ -745,7 +745,7 @@ const ChatView: React.FC = () => {
   const charCount = input.length;
 
   return (
-    <div className="flex flex-col h-full bg-[#0f172a]">
+    <div className="flex h-full min-h-0 flex-col bg-[#0f172a]">
       {/* ── Chat header ── */}
       <div className="flex items-center justify-between gap-2 px-3 sm:px-6 py-3 border-b border-[#1e293b] flex-shrink-0 bg-[#111827]">
         <div className="flex items-center gap-2.5 min-w-0">
@@ -810,7 +810,7 @@ const ChatView: React.FC = () => {
       </div>
 
       {/* ── Messages area ── */}
-      <div ref={chatContainerRef} onScroll={handleScroll} className="flex-1 overflow-y-auto px-3 sm:px-6 py-4 sm:py-6 space-y-5">
+      <div ref={chatContainerRef} onScroll={handleScroll} className="min-h-0 flex-1 overflow-y-auto px-3 sm:px-6 py-4 sm:py-6 space-y-5">
         {/* Welcome screen */}
         {messages.length === 0 && showTemplates && (
           <div className="animate-fade-in max-w-2xl mx-auto">
@@ -872,7 +872,7 @@ const ChatView: React.FC = () => {
       </div>
 
       {/* ── Input area ── */}
-      <div className="chat-composer px-3 sm:px-6 pt-3 sm:pt-4 border-t border-[#1e293b] flex-shrink-0 bg-[#111827]">
+      <div className="chat-composer relative z-10 px-3 sm:px-6 pt-3 sm:pt-4 border-t border-[#1e293b] flex-shrink-0 bg-[#111827]">
         {/* Streaming status */}
         {isStreaming && (
           <div className="flex items-center gap-2 mb-2">
