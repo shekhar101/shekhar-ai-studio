@@ -76,7 +76,7 @@ one-file change: create a `services/conversationApi.ts` with `list()`,
 `{ id, messageType: 'USER'|'ASSISTANT'|'SYSTEM', content, createdAt }`
 messages — but implement those three functions for now against a
 `localStorage` cache **namespaced by the logged-in user's id**
-(e.g. `docmind:{userId}:conversations`, `docmind:{userId}:messages:{conversationId}`),
+(e.g. `shekhar-ai-studio:{userId}:conversations`, `shekhar-ai-studio:{userId}:messages:{conversationId}`),
 updated by the Zustand chat store whenever a `conversationId` comes back
 from `/chat/query` or `/chat/stream`. Mark the module with a
 `// TODO(backend): replace with real endpoint` comment.
@@ -84,7 +84,7 @@ from `/chat/query` or `/chat/stream`. Mark the module with a
 Build:
 
 1. **`store/authStore.ts`** (Zustand, persisted via the `persist` middleware
-   into `localStorage` under one key, e.g. `docmind-auth`): state
+   into `localStorage` under one key, e.g. `shekhar-ai-studio-auth`): state
    `user: UserDto | null`, `token: string | null`, `isLoading`; actions
    `login(username, password)`, `register(username, email, password)`,
    `logout()`. `logout()` must also clear every user-namespaced

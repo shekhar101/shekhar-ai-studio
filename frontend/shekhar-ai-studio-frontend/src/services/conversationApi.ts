@@ -1,8 +1,8 @@
 // TODO(backend): replace with real endpoint
 import type { Conversation, ConversationMessage } from '../types';
 
-const getConversationsKey = (userId: string) => `docmind:${userId}:conversations`;
-const getMessagesKey = (userId: string, conversationId: string) => `docmind:${userId}:messages:${conversationId}`;
+const getConversationsKey = (userId: string) => `shekhar-ai-studio:${userId}:conversations`;
+const getMessagesKey = (userId: string, conversationId: string) => `shekhar-ai-studio:${userId}:messages:${conversationId}`;
 
 export const conversationApi = {
   list: async (userId: string): Promise<Conversation[]> => {
@@ -66,7 +66,7 @@ export const conversationApi = {
 
   clearUserData: (userId: string): void => {
     try {
-      const prefix = `docmind:${userId}:`;
+      const prefix = `shekhar-ai-studio:${userId}:`;
       const keysToRemove: string[] = [];
       for (let i = 0; i < localStorage.length; i++) {
         const key = localStorage.key(i);

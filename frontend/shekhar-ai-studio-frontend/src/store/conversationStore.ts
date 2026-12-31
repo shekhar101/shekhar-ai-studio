@@ -32,7 +32,7 @@ interface ConversationState {
 }
 
 const getUserId = () => useAuthStore.getState().user?.id || 'anonymous';
-const getPrefKey = (userId: string) => `docmind:${userId}:streamingMode`;
+const getPrefKey = (userId: string) => `shekhar-ai-studio:${userId}:streamingMode`;
 
 const initialConversationId = crypto.randomUUID();
 

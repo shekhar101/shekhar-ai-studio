@@ -55,12 +55,12 @@ export const useAuthStore = create<AuthState>()(
         if (currentUser?.id) {
           conversationApi.clearUserData(currentUser.id);
         }
-        // Also clear any docmind:* keys in localStorage
+        // Also clear any shekhar-ai-studio:* keys in localStorage
         try {
           const keysToRemove: string[] = [];
           for (let i = 0; i < localStorage.length; i++) {
             const key = localStorage.key(i);
-            if (key && (key.startsWith('docmind:') || key.startsWith('docmind-chats-') || key.startsWith('docmind-pref-'))) {
+            if (key && (key.startsWith('shekhar-ai-studio:') || key.startsWith('shekhar-ai-studio-chats-') || key.startsWith('shekhar-ai-studio-pref-'))) {
               keysToRemove.push(key);
             }
           }
@@ -77,7 +77,7 @@ export const useAuthStore = create<AuthState>()(
       },
     }),
     {
-      name: 'docmind-auth',
+      name: 'shekhar-ai-studio-auth',
       storage: createJSONStorage(() => localStorage),
       partialize: (state) => authEnabled ? ({ user: state.user, token: state.token }) : ({}),
       merge: (persistedState, currentState) => {
