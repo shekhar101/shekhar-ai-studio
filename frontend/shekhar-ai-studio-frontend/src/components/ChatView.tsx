@@ -18,7 +18,7 @@ import 'prismjs/components/prism-markdown';
 import {
   Send, Bot, User, Loader2, ChevronDown, ChevronUp, FileText,
   Zap, Sparkles, RotateCcw, Square, Copy, Check, Wifi, WifiOff,
-  Globe,
+  Globe, Upload, MessageSquare, Search, Layers,
 } from 'lucide-react';
 import { chatApi } from '../services/api';
 import { useDocumentStore } from '../store/documentStore';
@@ -425,13 +425,17 @@ const TypingIndicator = () => (
 );
 
 /* ─── Main ChatView ──────────────────────────────────────────────── */
-const ChatView: React.FC = () => {
+interface ChatViewProps {
+  onUploadClick: () => void;
+}
+
+const ChatView: React.FC<ChatViewProps> = ({ onUploadClick }) => {
   const { selectedDocumentId, documents } = useDocumentStore();
   const {
     activeConversationId,
     messages: allMessages,
     streamingMode,
-    setStreamingMode,
+    webSearchEnabled,
     appendMessage,
     updateLastMessageContent,
     updateMessageMetadata,
@@ -444,7 +448,6 @@ const ChatView: React.FC = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [isStreaming, setIsStreaming] = useState(false);
   const [showTemplates, setShowTemplates] = useState(true);
-  const [webSearchEnabled, setWebSearchEnabled] = useState(false);
 
   const abortRef = useRef<AbortController | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -746,94 +749,12 @@ const ChatView: React.FC = () => {
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-[#0f172a]">
-      {/* ── Chat header ── */}
-      <div className="flex items-center justify-between gap-2 px-3 sm:px-6 py-3 border-b border-[#1e293b] flex-shrink-0 bg-[#111827]">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-6 h-6 bg-gradient-to-br from-blue-500 to-blue-600 rounded-lg flex items-center justify-center">
-            <Sparkles className="w-3 h-3 text-white" />
-          </div>
-          <span className="text-sm font-semibold text-white truncate">
-            {selectedDoc ? selectedDoc.filename : 'All Documents'}
-          </span>
-          {selectedDoc && (
-            <span className="text-[10px] font-semibold bg-blue-500/15 text-blue-400 px-2 py-0.5 rounded-full border border-blue-500/25 uppercase tracking-wide">
-              Focused
-            </span>
-          )}
-        </div>
-
-        <div className="flex items-center gap-1 sm:gap-3 flex-shrink-0">
-          {/* Web search toggle */}
-          <button
-            onClick={() => setWebSearchEnabled(!webSearchEnabled)}
-            aria-label={webSearchEnabled ? 'Disable web search' : 'Enable web search'}
-            className={clsx(
-              'flex items-center gap-1.5 text-xs px-2 sm:px-3 py-1.5 rounded-lg border transition-all cursor-pointer',
-              webSearchEnabled
-                ? 'bg-blue-500/15 border-blue-500/30 text-blue-400 hover:bg-blue-500/20'
-                : 'bg-[#1e293b] border-[#334155] text-slate-400 hover:text-white'
-            )}
-            title={webSearchEnabled ? 'Web search ON — click to disable' : 'Web search OFF — click to enable'}
-          >
-            <Globe className="w-3 h-3" />
-            <span className="hidden sm:inline">{webSearchEnabled ? 'Web search' : 'Web off'}</span>
-          </button>
-
-          {/* Streaming toggle */}
-          <button
-            onClick={() => setStreamingMode(!streamingMode)}
-            aria-label={streamingMode ? 'Disable streaming' : 'Enable streaming'}
-            className={clsx(
-              'flex items-center gap-1.5 text-xs px-2 sm:px-3 py-1.5 rounded-lg border transition-all cursor-pointer',
-              streamingMode
-                ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/20'
-                : 'bg-[#1e293b] border-[#334155] text-slate-400 hover:text-white'
-            )}
-            title={streamingMode ? 'Streaming ON — click to disable' : 'Streaming OFF — click to enable'}
-          >
-            {streamingMode
-              ? <><Wifi className="w-3 h-3" /><span className="hidden sm:inline">Streaming</span></>
-              : <><WifiOff className="w-3 h-3" /><span className="hidden sm:inline">Normal</span></>}
-          </button>
-
-          {/* New chat */}
-          {messages.length > 0 && (
-            <button
-              onClick={handleNewChat}
-              aria-label="Start a new chat"
-              className="flex items-center gap-1.5 text-xs text-slate-400 hover:text-white border border-[#334155] hover:border-[#475569] px-2 sm:px-3 py-1.5 rounded-lg transition-colors cursor-pointer"
-            >
-              <RotateCcw className="w-3 h-3" /><span className="hidden sm:inline">New chat</span>
-            </button>
-          )}
-        </div>
-      </div>
 
       {/* ── Messages area ── */}
       <div ref={chatContainerRef} onScroll={handleScroll} className="min-h-0 flex-1 overflow-y-auto px-3 sm:px-6 py-4 sm:py-6 space-y-5">
         {/* Welcome screen */}
         {messages.length === 0 && showTemplates && (
           <div className="animate-fade-in max-w-2xl mx-auto">
-            <div className="text-center mb-8">
-              <div className="relative inline-block mb-4">
-                <div className="absolute inset-0 bg-gradient-to-br from-blue-500 to-blue-600 rounded-2xl blur-xl opacity-40" />
-                <div className="relative w-16 h-16 bg-gradient-to-br from-blue-500 to-blue-600 rounded-2xl flex items-center justify-center shadow-xl shadow-blue-500/30">
-                  <Bot className="w-8 h-8 text-white" />
-                </div>
-              </div>
-              <h2 className="text-2xl font-bold text-white mb-2">Shekhar AI Studio</h2>
-              <p className="text-slate-400 text-sm leading-relaxed max-w-sm mx-auto">
-                {selectedDoc
-                  ? `Chatting with "${selectedDoc.filename}". Ask anything or pick a template below.`
-                  : 'Ask questions across all your indexed documents, or select one from the sidebar.'}
-              </p>
-              {streamingMode && (
-                <div className="mt-3 inline-flex items-center gap-1.5 text-xs text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-3 py-1 rounded-full">
-                  <Wifi className="w-3 h-3" /> Real-time streaming enabled
-                </div>
-              )}
-            </div>
-
             {/* Template grid */}
             <div className="space-y-3">
               {PROMPT_TEMPLATES.map((cat) => (
@@ -847,7 +768,7 @@ const ChatView: React.FC = () => {
                       <button
                         key={t.label}
                         onClick={() => sendMessage(t.prompt)}
-                        className="text-left p-3 rounded-xl bg-white/5 hover:bg-white/10 border border-white/8 hover:border-white/15 transition-all text-xs text-slate-200 hover:text-white group cursor-pointer"
+                        className="interactive-card text-left p-3 rounded-xl bg-white/[0.045] hover:bg-white/[0.085] border border-white/[0.08] hover:border-blue-400/25 text-xs text-slate-200 hover:text-white group cursor-pointer"
                       >
                         <span className="font-medium block mb-0.5">{t.label}</span>
                         <span className="text-slate-500 text-[10px] line-clamp-2 group-hover:text-slate-400 transition-colors">{t.prompt.slice(0, 55)}…</span>
@@ -872,7 +793,7 @@ const ChatView: React.FC = () => {
       </div>
 
       {/* ── Input area ── */}
-      <div className="chat-composer relative z-10 px-3 sm:px-6 pt-3 sm:pt-4 border-t border-[#1e293b] flex-shrink-0 bg-[#111827]">
+      <div className="chat-composer composer-shell relative z-10 px-3 sm:px-6 pt-3 sm:pt-4 border-t border-slate-800/80 flex-shrink-0 bg-[#0b1120]/95 backdrop-blur-xl">
         {/* Streaming status */}
         {isStreaming && (
           <div className="flex items-center gap-2 mb-2">
@@ -886,9 +807,18 @@ const ChatView: React.FC = () => {
         )}
 
         <div className={clsx(
-          'flex gap-3 items-end bg-[#1e293b] border rounded-2xl px-4 py-3 transition-all',
+          'composer-input flex gap-3 items-end bg-[#1e293b] border rounded-2xl px-4 py-3 transition-all',
           isBusy ? 'border-[#334155]' : 'border-[#334155] focus-within:border-blue-500/50'
         )}>
+          <button
+            onClick={onUploadClick}
+            className="flex-shrink-0 mb-0.5 p-2 text-slate-400 hover:text-blue-300 hover:bg-blue-500/10 border border-transparent hover:border-blue-500/20 rounded-xl transition-all cursor-pointer"
+            aria-label="Upload documents"
+            title="Upload documents"
+          >
+            <Upload className="w-4 h-4" />
+          </button>
+
           <textarea
             ref={inputRef}
             value={input}

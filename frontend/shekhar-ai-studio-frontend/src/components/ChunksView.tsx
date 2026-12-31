@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import {
   Layers, Loader2, FileText, RefreshCw, ChevronDown, ChevronUp,
-  Search, Hash, BookOpen, Database, Copy, Check, Tag,
+  Search, Hash, BookOpen, Database, Copy, Check, Tag, MessageSquare,
 } from 'lucide-react';
 import { chatApi } from '../services/api';
 import { useDocumentStore } from '../store/documentStore';
@@ -23,8 +23,8 @@ const ChunkCard: React.FC<{ chunk: CitationDto; index: number }> = ({ chunk, ind
 
   return (
     <div className={clsx(
-      'border rounded-xl bg-[#1e293b] overflow-hidden group transition-all duration-200',
-      expanded ? 'border-blue-500/40' : 'border-[#334155] hover:border-[#475569]'
+      'interactive-card border rounded-2xl bg-slate-900/80 overflow-hidden group transition-all duration-200',
+      expanded ? 'border-blue-500/40 shadow-lg shadow-blue-950/20' : 'border-slate-800 hover:border-slate-700'
     )}>
       {/* Chunk header */}
       <div
@@ -112,7 +112,7 @@ const ChunkCard: React.FC<{ chunk: CitationDto; index: number }> = ({ chunk, ind
 };
 
 const ChunksView: React.FC = () => {
-  const { selectedDocumentId, documents } = useDocumentStore();
+  const { selectedDocumentId, documents, activeTab, setActiveTab, setIsSidebarOpen } = useDocumentStore();
   const [chunks, setChunks] = useState<CitationDto[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [query, setQuery] = useState('');
@@ -152,33 +152,25 @@ const ChunksView: React.FC = () => {
     : chunks;
 
   const uniqueFiles = [...new Set(chunks.map((c) => c.fileName))];
+  const tabs: { id: 'chat' | 'search' | 'chunks'; label: string; icon: React.FC<{ className?: string }> }[] = [
+    { id: 'chat', label: 'Chat', icon: MessageSquare },
+    { id: 'search', label: 'Search', icon: Search },
+    { id: 'chunks', label: 'Chunks', icon: Layers },
+  ];
 
   return (
-    <div className="flex flex-col h-full overflow-hidden bg-[#0f172a]">
+    <div className="flex flex-col h-full overflow-hidden bg-[#0b1120]">
       {/* Header */}
-      <div className="px-3 sm:px-6 py-4 border-b border-[#1e293b] flex-shrink-0 bg-[#111827]">
+      <div className="px-4 sm:px-6 py-4 border-b border-slate-800/80 flex-shrink-0 glass-header">
         {/* Title row */}
         <div className="flex items-center justify-between mb-3">
           <div className="flex items-center gap-2 min-w-0">
-            <div className="w-7 h-7 bg-blue-500/20 rounded-lg flex items-center justify-center">
-              <Layers className="w-3.5 h-3.5 text-blue-400" />
-            </div>
             <h2 className="text-sm font-semibold text-white">Vector Chunks</h2>
-            {hasLoaded && (
-              <div className="flex items-center gap-1.5">
-                <span className="text-xs bg-[#1e293b] border border-[#334155] text-slate-300 px-2 py-0.5 rounded-full">
-                  {filtered.length} / {chunks.length}
-                </span>
-                {uniqueFiles.length > 1 && (
-                  <span className="text-xs text-slate-500">{uniqueFiles.length} files</span>
-                )}
-              </div>
-            )}
           </div>
           <button
             onClick={() => loadChunks()}
             disabled={isLoading}
-            className="flex items-center gap-1.5 text-xs border border-[#334155] hover:border-[#475569] text-slate-400 hover:text-white px-3 py-1.5 rounded-lg transition-colors disabled:opacity-40"
+            className="interactive-card flex items-center gap-1.5 text-xs border border-slate-700/80 hover:border-slate-600 bg-slate-900/60 text-slate-400 hover:text-white px-3 py-2 rounded-xl transition-colors disabled:opacity-40"
           >
             <RefreshCw className={clsx('w-3.5 h-3.5', isLoading && 'animate-spin')} />
             Refresh
@@ -186,22 +178,22 @@ const ChunksView: React.FC = () => {
         </div>
 
         {/* Vector query input */}
-        <div className="flex gap-2 mb-3">
-          <div className="flex-1 flex items-center gap-2 bg-[#1e293b] border border-[#334155] rounded-xl px-3 py-2 focus-within:border-blue-500/50 transition-colors">
+        <div className="flex gap-2">
+          <div className="flex-1 flex items-center gap-2 bg-slate-900/70 border border-slate-700/80 rounded-xl px-3 py-2.5 focus-within:border-blue-500/60 focus-within:ring-2 focus-within:ring-blue-500/10 transition-all">
             <Database className="w-3.5 h-3.5 text-slate-500 flex-shrink-0" />
             <input
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && loadChunks()}
-              placeholder="Vector search query (leave blank for all)"
+              placeholder="Search for a topic or leave blank to load all"
               className="flex-1 bg-transparent text-sm text-white placeholder-slate-500 outline-none"
             />
           </div>
           <button
             onClick={() => loadChunks()}
             disabled={isLoading}
-            className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-500 disabled:opacity-40 text-white text-sm font-medium rounded-xl transition-all shadow-sm shadow-blue-500/25"
+            className="interactive-card flex items-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-500 disabled:opacity-40 text-white text-sm font-medium rounded-xl transition-all shadow-lg shadow-blue-600/20"
           >
             {isLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <BookOpen className="w-4 h-4" />}
             Load
@@ -229,19 +221,22 @@ const ChunksView: React.FC = () => {
       {/* Chunk list */}
       <div className="flex-1 overflow-y-auto p-3 sm:p-6">
         {!hasLoaded && !isLoading && (
-          <div className="flex flex-col items-center justify-center h-full text-center">
-            <div className="w-20 h-20 bg-[#1e293b] rounded-2xl flex items-center justify-center mb-5 border border-[#334155]">
-              <Layers className="w-9 h-9 text-slate-600" />
+          <div className="flex flex-col items-center justify-center h-full min-h-[420px] text-center px-4">
+            <div className="relative mb-5">
+              <div className="absolute inset-0 bg-blue-500/20 blur-2xl rounded-full scale-150" />
+              <div className="relative w-16 h-16 bg-slate-900 rounded-2xl border border-slate-700 flex items-center justify-center shadow-xl shadow-black/20">
+                <Layers className="w-7 h-7 text-blue-400" />
+              </div>
             </div>
-            <h3 className="text-lg font-semibold text-slate-300 mb-2">Explore Vector Chunks</h3>
-            <p className="text-sm text-slate-500 max-w-sm leading-relaxed mb-6">
+            <h3 className="text-xl font-semibold text-white mb-2">Explore document chunks</h3>
+            <p className="text-sm text-slate-400 max-w-md leading-relaxed mb-6">
               {selectedDoc
-                ? `Browse the ${selectedDoc.filename} vector chunks stored in pgvector`
-                : 'Select a document from the sidebar or click Load to browse all chunks'}
+                ? `Review the text sections indexed from ${selectedDoc.filename}.`
+                : 'Select a document from the sidebar, or browse chunks from all uploaded documents.'}
             </p>
             <button
               onClick={() => loadChunks()}
-              className="flex items-center gap-2 px-5 py-2.5 bg-blue-600 hover:bg-blue-500 text-white text-sm font-medium rounded-xl transition-all shadow-sm shadow-blue-500/25"
+              className="interactive-card flex items-center gap-2 px-5 py-3 bg-blue-600 hover:bg-blue-500 text-white text-sm font-medium rounded-xl transition-all shadow-lg shadow-blue-600/20"
             >
               <Layers className="w-4 h-4" /> Load All Chunks
             </button>

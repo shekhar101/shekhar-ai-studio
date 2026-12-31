@@ -302,7 +302,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ onUploadClick }) => {
         {sidebarTab === 'chats' ? (
           <ChatsPanel />
         ) : (
-          <div className="flex flex-col h-full overflow-hidden">
+          <div className="flex flex-col h-full overflow-hidden bg-slate-950/20">
             {/* Upload CTA */}
             <div className="p-3 border-b border-slate-800 flex-shrink-0">
               <button

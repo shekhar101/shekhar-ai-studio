@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import {
-  Brain, MessageSquare, Search, Layers, Upload, PanelLeft, FileText, ChevronRight,
+  Bot, PanelLeft, FileText, ChevronRight, MessageSquare, Search, Layers,
+  Globe, Wifi, WifiOff,
   LogOut, Shield, ChevronDown
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
@@ -8,24 +9,18 @@ import { useDocumentStore } from '../store/documentStore';
 import { useAuthStore } from '../store/authStore';
 import { clsx } from 'clsx';
 import { authEnabled } from '../config/auth';
+import { useConversationStore } from '../store/conversationStore';
 
-interface NavbarProps {
-  onUploadClick: () => void;
-}
+interface NavbarProps {}
 
-const Navbar: React.FC<NavbarProps> = ({ onUploadClick }) => {
+const Navbar: React.FC<NavbarProps> = () => {
   const { activeTab, setActiveTab, isSidebarOpen, setIsSidebarOpen, documents, selectedDocumentId } = useDocumentStore();
+  const { streamingMode, setStreamingMode, webSearchEnabled, setWebSearchEnabled } = useConversationStore();
   const { user, logout } = useAuthStore();
   const navigate = useNavigate();
 
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
-
-  const tabs: { id: 'chat' | 'search' | 'chunks'; label: string; icon: React.FC<{ className?: string }> }[] = [
-    { id: 'chat', label: 'Chat', icon: MessageSquare },
-    { id: 'search', label: 'Search', icon: Search },
-    { id: 'chunks', label: 'Chunks', icon: Layers },
-  ];
 
   const selectedDoc = documents.find((d) => d.id === selectedDocumentId);
 
@@ -49,10 +44,16 @@ const Navbar: React.FC<NavbarProps> = ({ onUploadClick }) => {
     return name.slice(0, 2).toUpperCase();
   };
 
+  const tabs: { id: 'chat' | 'search' | 'chunks'; label: string; icon: React.FC<{ className?: string }> }[] = [
+    { id: 'chat', label: 'Chat', icon: MessageSquare },
+    { id: 'search', label: 'Search', icon: Search },
+    { id: 'chunks', label: 'Chunks', icon: Layers },
+  ];
+
   return (
-    <header className="flex items-center h-14 px-2 sm:px-4 gap-1 sm:gap-2 bg-[#111827] border-b border-[#1e293b] flex-shrink-0 z-20">
-      {/* Left: sidebar toggle + logo */}
-      <div className="flex items-center gap-2 sm:gap-3 w-auto md:w-64 flex-shrink-0">
+    <header className="glass-header relative flex items-center h-14 px-2 sm:px-4 gap-1 sm:gap-2 border-b border-slate-800/80 flex-shrink-0 z-20">
+      {/* Left: sidebar toggle */}
+      <div className="flex items-center flex-shrink-0">
         <button
           onClick={() => setIsSidebarOpen(!isSidebarOpen)}
           aria-label={isSidebarOpen ? 'Close sidebar' : 'Open sidebar'}
@@ -61,44 +62,72 @@ const Navbar: React.FC<NavbarProps> = ({ onUploadClick }) => {
         >
           <PanelLeft className={clsx('w-4 h-4 transition-colors', isSidebarOpen ? 'text-slate-400' : 'text-blue-400')} />
         </button>
+      </div>
 
+      <div className="hidden sm:block min-w-0 ml-1">
         <div className="flex items-center gap-2">
-          <div className="w-7 h-7 bg-gradient-to-br from-blue-500 to-blue-600 rounded-lg flex items-center justify-center shadow-sm shadow-blue-500/40">
-            <Brain className="w-4 h-4 text-white" />
+          <div className="w-7 h-7 bg-gradient-to-br from-blue-500 to-blue-600 rounded-lg flex items-center justify-center shadow-sm shadow-blue-500/30">
+            <Bot className="w-4 h-4 text-white" />
           </div>
-          <span className="hidden min-[400px]:inline text-xs sm:text-sm font-bold text-white tracking-tight whitespace-nowrap">Shekhar AI Studio</span>
-          <span className="hidden sm:block text-[10px] font-semibold text-blue-400 bg-blue-500/10 border border-blue-500/20 px-1.5 py-0.5 rounded-full">
-            AI
-          </span>
+          <h1 className="text-sm font-semibold text-white whitespace-nowrap">Shekhar AI Studio</h1>
         </div>
       </div>
 
-      {/* Center: tab navigation */}
-      <nav className="flex-1 min-w-0 flex items-center justify-center">
-        <div className="flex items-center gap-0.5 sm:gap-1 bg-[#1e293b] border border-[#334155] rounded-xl p-1">
-          {tabs.map(({ id, label, icon: Icon }) => (
-            <button
-              key={id}
-              onClick={() => {
-                setActiveTab(id);
-                if (window.matchMedia('(max-width: 767px)').matches) setIsSidebarOpen(false);
-              }}
-              className={clsx(
-                'flex items-center gap-1.5 px-2 sm:px-4 py-1.5 rounded-lg text-sm font-medium transition-all duration-150 cursor-pointer',
-                activeTab === id
-                  ? 'bg-blue-600 text-white shadow-sm shadow-blue-600/40'
-                  : 'text-slate-400 hover:text-slate-200 hover:bg-white/5'
-              )}
-            >
-              <Icon className="w-3.5 h-3.5" />
-              <span className="hidden sm:block">{label}</span>
-            </button>
-          ))}
-        </div>
+      <nav role="tablist" aria-label="Workspace views" className="absolute left-1/2 -translate-x-1/2 flex items-center gap-1 bg-slate-950/70 border border-slate-700/80 rounded-xl p-1 flex-shrink-0">
+        {tabs.map(({ id, label, icon: Icon }) => (
+          <button
+            key={id}
+            role="tab"
+            aria-selected={activeTab === id}
+            onClick={() => {
+              setActiveTab(id);
+              if (window.matchMedia('(max-width: 767px)').matches) setIsSidebarOpen(false);
+            }}
+            className={clsx(
+              'flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all duration-200 cursor-pointer active:scale-[0.96]',
+              activeTab === id
+                ? 'bg-gradient-to-r from-blue-600 to-blue-500 text-white shadow-lg shadow-blue-600/20'
+                : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
+            )}
+          >
+            <Icon className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">{label}</span>
+          </button>
+        ))}
       </nav>
+
+      <div className="flex-1" />
 
       {/* Right: document context + upload + user menu */}
       <div className="flex items-center gap-1.5 sm:gap-2.5 justify-end w-auto min-w-0 flex-shrink-0">
+        <button
+          onClick={() => setWebSearchEnabled(!webSearchEnabled)}
+          aria-label={webSearchEnabled ? 'Disable web search' : 'Enable web search'}
+          className={clsx(
+            'flex items-center gap-1.5 text-xs px-2 sm:px-3 py-1.5 rounded-lg border transition-all cursor-pointer',
+            webSearchEnabled
+              ? 'bg-blue-500/15 border-blue-500/30 text-blue-400'
+              : 'bg-[#1e293b] border-[#334155] text-slate-400 hover:text-white'
+          )}
+        >
+          <Globe className="w-3 h-3" />
+          <span className="hidden sm:inline">{webSearchEnabled ? 'Web on' : 'Web off'}</span>
+        </button>
+
+        <button
+          onClick={() => setStreamingMode(!streamingMode)}
+          aria-label={streamingMode ? 'Disable streaming' : 'Enable streaming'}
+          className={clsx(
+            'flex items-center gap-1.5 text-xs px-2 sm:px-3 py-1.5 rounded-lg border transition-all cursor-pointer',
+            streamingMode
+              ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-400'
+              : 'bg-[#1e293b] border-[#334155] text-slate-400 hover:text-white'
+          )}
+        >
+          {streamingMode ? <Wifi className="w-3 h-3" /> : <WifiOff className="w-3 h-3" />}
+          <span className="hidden sm:inline">{streamingMode ? 'Streaming' : 'Normal'}</span>
+        </button>
+
         {selectedDoc && (
           <div className="hidden lg:flex items-center gap-1.5 bg-[#1e293b] border border-[#334155] px-2.5 py-1.5 rounded-lg max-w-[150px]">
             <FileText className="w-3 h-3 text-blue-400 flex-shrink-0" />
@@ -107,20 +136,7 @@ const Navbar: React.FC<NavbarProps> = ({ onUploadClick }) => {
           </div>
         )}
 
-        <button
-          onClick={onUploadClick}
-          aria-label="Upload documents"
-          className="flex items-center gap-1.5 px-2 sm:px-3 py-1.5 bg-blue-600 hover:bg-blue-500 text-white text-xs sm:text-sm font-medium rounded-xl transition-all shadow-sm shadow-blue-500/30 hover:shadow-blue-500/40 cursor-pointer"
-        >
-          <Upload className="w-3.5 h-3.5" />
-          <span className="hidden sm:block">Upload</span>
-        </button>
-
-        {!authEnabled ? (
-          <span className="px-2.5 py-1.5 text-xs font-medium text-slate-300 bg-[#1e293b] border border-[#334155] rounded-xl">
-            Guest mode
-          </span>
-        ) : (
+        {authEnabled && (
           <div className="relative" ref={menuRef}>
             <button
               onClick={() => setIsMenuOpen(!isMenuOpen)}

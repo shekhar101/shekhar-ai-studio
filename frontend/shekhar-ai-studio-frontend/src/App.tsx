@@ -39,15 +39,17 @@ const Dashboard: React.FC = () => {
   }, [setIsSidebarOpen]);
 
   return (
-    <div className="app-shell flex flex-col overflow-hidden bg-[#0f172a]">
-      <Navbar onUploadClick={() => setIsUploadOpen(true)} />
+    <div className="app-shell flex flex-col overflow-hidden">
+      <Navbar />
 
       <div className="flex min-h-0 flex-1 overflow-hidden">
         <Sidebar onUploadClick={() => setIsUploadOpen(true)} />
 
         {/* Main content */}
-        <main className="min-h-0 min-w-0 flex-1 overflow-hidden">
-          {activeTab === 'chat' && <ChatView />}
+        <main id="workspace-content" role="tabpanel" className="min-h-0 min-w-0 flex-1 overflow-hidden">
+          {activeTab === 'chat' && (
+            <ChatView onUploadClick={() => setIsUploadOpen(true)} />
+          )}
           {activeTab === 'search' && <SearchView />}
           {activeTab === 'chunks' && <ChunksView />}
         </main>

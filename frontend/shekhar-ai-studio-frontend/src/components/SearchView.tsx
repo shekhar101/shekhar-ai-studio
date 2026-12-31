@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import {
   Search, Loader2, FileText, ChevronDown, ChevronUp,
   AlertCircle, Layers, SlidersHorizontal, Tag,
-  BarChart2,
+  BarChart2, MessageSquare,
 } from 'lucide-react';
 import { chatApi } from '../services/api';
 import { useDocumentStore } from '../store/documentStore';
@@ -110,7 +110,7 @@ const ResultCard: React.FC<{ match: CitationDto; index: number }> = ({ match, in
 };
 
 const SearchView: React.FC = () => {
-  const { selectedDocumentId, documents } = useDocumentStore();
+  const { selectedDocumentId, documents, activeTab, setActiveTab, setIsSidebarOpen } = useDocumentStore();
   const [query, setQuery] = useState('');
   const [isSearching, setIsSearching] = useState(false);
   const [results, setResults] = useState<SearchResultDto | null>(null);
@@ -143,6 +143,11 @@ const SearchView: React.FC = () => {
     'payment terms', 'termination clause', 'liability cap', 'force majeure',
     'intellectual property', 'governing law', 'warranty',
   ];
+  const tabs: { id: 'chat' | 'search' | 'chunks'; label: string; icon: React.FC<{ className?: string }> }[] = [
+    { id: 'chat', label: 'Chat', icon: MessageSquare },
+    { id: 'search', label: 'Search', icon: Search },
+    { id: 'chunks', label: 'Chunks', icon: Layers },
+  ];
 
   return (
     <div className="flex flex-col h-full overflow-hidden bg-[#0f172a]">
@@ -151,15 +156,7 @@ const SearchView: React.FC = () => {
         {/* Title row */}
         <div className="flex items-center justify-between mb-3">
           <div className="flex items-center gap-2 min-w-0">
-            <div className="w-7 h-7 bg-blue-500/20 rounded-lg flex items-center justify-center">
-              <Search className="w-3.5 h-3.5 text-blue-400" />
-            </div>
-            <h2 className="text-sm font-semibold text-white whitespace-nowrap">Semantic Search</h2>
-            {selectedDoc && (
-              <span className="hidden sm:block text-xs bg-blue-500/15 text-blue-400 px-2 py-0.5 rounded-full border border-blue-500/25 truncate max-w-32">
-                {selectedDoc.filename}
-              </span>
-            )}
+            <h2 className="text-sm font-semibold text-white">Semantic Search</h2>
           </div>
           <button
             onClick={() => setShowFilters(!showFilters)}
