@@ -121,9 +121,9 @@ const MetricsView: React.FC = () => {
             <Activity className="h-3.5 w-3.5" />
             {error ? 'Backend unavailable' : 'Live AI metrics'}
           </span>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex w-full items-center justify-between gap-2 sm:w-auto sm:justify-start">
             {snapshot && (
-              <span className="text-[11px] text-slate-500">
+              <span className="whitespace-nowrap text-[11px] text-slate-500">
                 Updated {new Date(snapshot.collectedAt).toLocaleTimeString()}
               </span>
             )}
@@ -131,7 +131,7 @@ const MetricsView: React.FC = () => {
               type="button"
               onClick={() => void refresh()}
               disabled={isLoading}
-              className="inline-flex items-center gap-2 rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-medium text-slate-200 transition-colors hover:border-slate-600 disabled:cursor-wait disabled:opacity-60"
+              className="inline-flex shrink-0 items-center gap-2 rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-medium text-slate-200 transition-colors hover:border-slate-600 disabled:cursor-wait disabled:opacity-60"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? 'animate-spin' : ''}`} />
               Refresh
