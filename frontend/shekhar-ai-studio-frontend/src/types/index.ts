@@ -88,8 +88,6 @@ export interface ChatRequestDto {
   topK?: number;
   minSimilarity?: number;
   conversationId?: string;
-  webSearch?: boolean;
-  webSearchMaxResults?: number;
   timeZone?: string;
 }
 
@@ -97,7 +95,6 @@ export interface ChatResponseDto {
   answer: string;
   conversationId: string;
   citations: CitationDto[];
-  webCitations?: CitationDto[];
   responseTimeMs: number;
 }
 

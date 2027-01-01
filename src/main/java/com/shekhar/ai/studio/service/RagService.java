@@ -7,15 +7,15 @@ import com.shekhar.ai.studio.entity.Conversation;
 import com.shekhar.ai.studio.entity.User;
 import com.shekhar.ai.studio.exception.ResourceNotFoundException;
 import com.shekhar.ai.studio.repository.ConversationRepository;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.validation.constraints.NotBlank;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.memory.ChatMemory;
+import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.document.Document;
+import org.springframework.ai.openai.OpenAiChatOptions;
 import org.springframework.ai.vectorstore.SearchRequest;
 import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.ai.vectorstore.filter.Filter;
@@ -38,14 +38,13 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class RagService {
     private static final Logger log = LoggerFactory.getLogger(RagService.class);
-    private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
 
     private final VectorStore vectorStore;
     private final AppProperties appProperties;
     private final ChatClient chatClient;
+    private final ChatModel chatModel;
 
     private final ConversationRepository conversationRepository;
-    private final WebSearchService webSearchService;
     private final GuestWorkspaceService guestWorkspaceService;
 
 
@@ -74,12 +73,7 @@ public class RagService {
 
         List<CitationDto> citationDtos = similarDocuments.stream().map(this::mapToCitation).toList();
 
-        List<WebSearchResultDto> webResults = Boolean.TRUE.equals(request.getWebSearch())
-                ? webSearchService.search(request.getQuestion(), request.getWebSearchMaxResults())
-                : Collections.emptyList();
-
-        String contextText = buildCombinedContext(buildContextString(similarDocuments), webResults);
-        List<CitationDto> webCitationDtos = webResults.stream().map(this::mapToWebCitation).toList();
+        String contextText = buildContextString(similarDocuments);
 
 //        String prompt = buildPrompt(request.getQuestion(), contextText);
 
@@ -91,6 +85,7 @@ public class RagService {
                 .system(s -> s.param("doc_context", contextText)
                         .param("current_date", currentDate(request.getTimeZone())))
                 .user(request.getQuestion())
+                .options(chatOptions())
                 .advisors(a -> a.param(ChatMemory.CONVERSATION_ID,
                         memoryConversationId(user, guestSessionId, conversationId)))
                 .call().content();
@@ -100,7 +95,6 @@ public class RagService {
                 .answer(answer)
                 .conversationId(conversationId)
                 .citations(citationDtos)
-                .webCitations(webCitationDtos)
                 .responseTimeMs(responseTime)
                 .build();
 
@@ -167,28 +161,20 @@ public class RagService {
                 user,
                 guestSessionId
         );
-        List<WebSearchResultDto> webResults = Boolean.TRUE.equals(requestDto.getWebSearch())
-                ? webSearchService.search(requestDto.getQuestion(), requestDto.getWebSearchMaxResults())
-                : Collections.emptyList();
-        String contextText = buildCombinedContext(buildContextString(relevantDocuments), webResults);
-        List<CitationDto> webCitations = webResults.stream().map(this::mapToWebCitation).toList();
+        String contextText = buildContextString(relevantDocuments);
 //        String userPrompt = buildPrompt(requestDto.getQuestion(), contextText);
         return chatClient.prompt()
                 .system(s -> s.param("doc_context", contextText)
                         .param("current_date", currentDate(requestDto.getTimeZone())))
                 .user(requestDto.getQuestion())
+                .options(chatOptions())
                 .advisors(a -> a.param(ChatMemory.CONVERSATION_ID,
                         memoryConversationId(user, guestSessionId, conversationId)))
                 .stream()
                 .content()
                 .map(token -> ServerSentEvent.builder(token).build())
                 .concatWith(Flux.defer(() -> {
-                    List<ServerSentEvent<String>> events = new java.util.ArrayList<>();
-                    if (!webCitations.isEmpty()) {
-                        events.add(ServerSentEvent.builder(serializeWebCitations(webCitations)).event("sources").build());
-                    }
-                    events.add(ServerSentEvent.builder("[DONE]").build());
-                    return Flux.fromIterable(events);
+                    return Flux.just(ServerSentEvent.builder("[DONE]").build());
                 }))
                 .onErrorResume(error -> {
                     log.error("Answer stream failed for conversation '{}'", conversationId, error);
@@ -201,6 +187,14 @@ public class RagService {
                 });
 
 
+    }
+
+    private OpenAiChatOptions.Builder chatOptions() {
+        Map<String, Object> extraBody = Map.of(
+                "tools",
+                List.of(Map.<String, Object>of("type", "openrouter:web_search"))
+        );
+        return ((OpenAiChatOptions) chatModel.getOptions()).mutate().extraBody(extraBody);
     }
 
     private String currentDate(String timeZone) {
@@ -254,51 +248,6 @@ public class RagService {
         }).collect(Collectors.joining("\n\n---\n\n"));
 
     }
-
-    private String buildCombinedContext(String documentContext, List<WebSearchResultDto> webResults) {
-        StringBuilder context = new StringBuilder();
-        if (documentContext != null && !documentContext.isBlank()) {
-            context.append("Document Context:\n").append(documentContext);
-        }
-        if (webResults != null && !webResults.isEmpty()) {
-            if (!context.isEmpty()) {
-                context.append("\n\n");
-            }
-            context.append("Web Search Context:\n");
-            for (WebSearchResultDto result : webResults) {
-                context.append("[Web Source: ")
-                        .append(result.getTitle())
-                        .append(" | ")
-                        .append(result.getUrl())
-                        .append("]\n")
-                        .append(result.getContent())
-                        .append("\n\n");
-            }
-            context.append("When using web search context, cite relevant sources with their URL as a Markdown link.");
-        }
-        return context.toString();
-    }
-
-    private CitationDto mapToWebCitation(WebSearchResultDto result) {
-        return CitationDto.builder()
-                .fileName(result.getTitle())
-                .snippet(result.getContent())
-                .similarityScore(result.getScore())
-                .metadata(Map.of(
-                        "url", result.getUrl(),
-                        "sourceType", "web"
-                ))
-                .build();
-    }
-
-    private String serializeWebCitations(List<CitationDto> citations) {
-        try {
-            return OBJECT_MAPPER.writeValueAsString(citations);
-        } catch (JsonProcessingException e) {
-            throw new IllegalStateException("Could not serialize web search sources", e);
-        }
-    }
-
 
     public SearchResultDto searchSimilarChunks(SearchRequestDto request, User user, String guestSessionId) {
 

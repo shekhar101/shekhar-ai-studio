@@ -18,7 +18,7 @@ import 'prismjs/components/prism-markdown';
 import {
   Send, User, Loader2, ChevronDown, ChevronUp, FileText,
   Zap, Sparkles, RotateCcw, Square, Copy, Check, Radio, RadioOff,
-  Globe, Earth, Upload, MessageSquare, MessageSquarePlus, Search, Layers,
+  Globe, Upload, MessageSquare, MessageSquarePlus, Search, Layers,
 } from 'lucide-react';
 import AiIcon from './AiIcon';
 import { chatApi } from '../services/api';
@@ -437,9 +437,7 @@ const ChatView: React.FC<ChatViewProps> = ({ onUploadClick }) => {
     chatResetKey,
     messages: allMessages,
     streamingMode,
-    webSearchEnabled,
     setStreamingMode,
-    setWebSearchEnabled,
     appendMessage,
     updateLastMessageContent,
     updateMessageMetadata,
@@ -513,8 +511,6 @@ const ChatView: React.FC<ChatViewProps> = ({ onUploadClick }) => {
           documentId: selectedDocumentId ?? undefined,
           topK: 5,
           conversationId: convId,
-          webSearch: webSearchEnabled,
-          webSearchMaxResults: 5,
           timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
         },
         controller.signal
@@ -536,7 +532,6 @@ const ChatView: React.FC<ChatViewProps> = ({ onUploadClick }) => {
       const decoder = new TextDecoder();
       let buffer = '';
       let accumulated = '';
-      let webCitations: CitationDto[] = [];
       let streamEnded = false;
       let lastRenderTime = 0;
       const THROTTLE_MS = 35; // 35ms buffer to avoid excessive React renders on individual tokens
@@ -589,12 +584,6 @@ const ChatView: React.FC<ChatViewProps> = ({ onUploadClick }) => {
               }
               if (eventName === 'error') {
                 throw new Error(eventData);
-              }
-              if (eventName === 'sources') {
-                const parsed: unknown = JSON.parse(eventData);
-                if (!Array.isArray(parsed)) throw new Error('Invalid web source data');
-                webCitations = parsed as CitationDto[];
-                continue;
               }
               accumulated += eventData;
             }
@@ -651,7 +640,7 @@ const ChatView: React.FC<ChatViewProps> = ({ onUploadClick }) => {
 
       // Attach citations once similarity search finishes in background
       const simRes = await citationPromise;
-      const citations = [...(simRes?.data?.matches || []), ...webCitations];
+      const citations = simRes?.data?.matches || [];
       if (citations.length) {
         await updateMessageMetadata(convId, assistantMsgId, {
           citations,
@@ -677,7 +666,7 @@ const ChatView: React.FC<ChatViewProps> = ({ onUploadClick }) => {
       setIsStreaming(false);
       abortRef.current = null;
     }
-  }, [selectedDocumentId, webSearchEnabled, appendMessage, updateLastMessageContent, updateMessageMetadata]);
+  }, [selectedDocumentId, appendMessage, updateLastMessageContent, updateMessageMetadata]);
 
   /* ── Normal query handler ── */
   const sendNormal = useCallback(async (question: string, convId: string) => {
@@ -688,8 +677,6 @@ const ChatView: React.FC<ChatViewProps> = ({ onUploadClick }) => {
         documentId: selectedDocumentId ?? undefined,
         topK: 5,
         conversationId: convId,
-        webSearch: webSearchEnabled,
-        webSearchMaxResults: 5,
         timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       });
 
@@ -697,7 +684,7 @@ const ChatView: React.FC<ChatViewProps> = ({ onUploadClick }) => {
         id: crypto.randomUUID(),
         messageType: 'ASSISTANT',
         content: res.data.answer,
-        citations: [...(res.data.citations || []), ...(res.data.webCitations || [])],
+        citations: res.data.citations || [],
         responseTimeMs: res.data.responseTimeMs,
         createdAt: new Date().toISOString(),
       });
@@ -715,7 +702,7 @@ const ChatView: React.FC<ChatViewProps> = ({ onUploadClick }) => {
     } finally {
       setIsLoading(false);
     }
-  }, [selectedDocumentId, webSearchEnabled, appendMessage]);
+  }, [selectedDocumentId, appendMessage]);
 
   /* ── Send dispatcher ── */
   const sendMessage = useCallback(async (question: string) => {
@@ -768,23 +755,6 @@ const ChatView: React.FC<ChatViewProps> = ({ onUploadClick }) => {
           <MessageSquarePlus className="w-4 h-4" />
         </button>
         <div className="flex items-center rounded-lg border border-slate-700/80 bg-slate-900/70 p-0.5">
-          <button
-            onClick={() => setWebSearchEnabled(!webSearchEnabled)}
-            aria-label={webSearchEnabled ? 'Disable web search' : 'Enable web search'}
-            title={webSearchEnabled ? 'Disable web search' : 'Enable web search'}
-            className={clsx(
-              'flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-md border transition-all cursor-pointer',
-              webSearchEnabled
-                ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-400'
-                : 'border-transparent text-slate-400 hover:text-white'
-            )}
-          >
-            {webSearchEnabled
-              ? <Earth className="w-3.5 h-3.5" strokeWidth={2.25} />
-              : <Globe className="w-3.5 h-3.5" strokeWidth={2} />}
-            <span>Web</span>
-          </button>
-
           <button
             onClick={() => setStreamingMode(!streamingMode)}
             aria-label={streamingMode ? 'Disable streaming' : 'Enable streaming'}

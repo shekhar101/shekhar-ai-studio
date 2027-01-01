@@ -10,11 +10,9 @@ interface ConversationState {
   chatResetKey: number;
   messages: Record<string, ConversationMessage[]>;
   streamingMode: boolean;
-  webSearchEnabled: boolean;
   isLoadingChats: boolean;
 
   setStreamingMode: (mode: boolean) => void;
-  setWebSearchEnabled: (enabled: boolean) => void;
   loadChats: () => Promise<void>;
   selectChat: (id: string) => Promise<void>;
   newChat: () => void;
@@ -46,7 +44,6 @@ export const useConversationStore = create<ConversationState>((set, get) => ({
   chatResetKey: 0,
   messages: {},
   streamingMode: true,
-  webSearchEnabled: false,
   isLoadingChats: false,
 
   setStreamingMode: (mode: boolean) => {
@@ -54,8 +51,6 @@ export const useConversationStore = create<ConversationState>((set, get) => ({
     localStorage.setItem(getPrefKey(userId), JSON.stringify(mode));
     set({ streamingMode: mode });
   },
-  setWebSearchEnabled: (enabled: boolean) => set({ webSearchEnabled: enabled }),
-
   loadChats: async () => {
     const userId = getUserId();
     set({ isLoadingChats: true });

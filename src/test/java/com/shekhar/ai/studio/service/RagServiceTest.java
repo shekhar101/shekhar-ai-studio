@@ -16,7 +16,7 @@ class RagServiceTest {
     @Test
     void refusesToReuseAnotherUsersConversation() {
         ConversationRepository repository = mock(ConversationRepository.class);
-        RagService service = new RagService(null, null, null, repository, null, null);
+        RagService service = new RagService(null, null, null, null, repository, null);
         User user = User.builder().id(42L).build();
         ChatRequestDto request = ChatRequestDto.builder()
                 .conversationId("another-users-conversation")

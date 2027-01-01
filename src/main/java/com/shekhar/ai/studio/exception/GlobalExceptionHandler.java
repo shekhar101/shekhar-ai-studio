@@ -56,19 +56,6 @@ public class GlobalExceptionHandler {
                         .build());
     }
 
-    @ExceptionHandler(WebSearchException.class)
-    public ResponseEntity<ApiResponse<Object>> handleWebSearchError(WebSearchException ex) {
-        logger.error("Web search error: {}", ex.getMessage(), ex);
-        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
-                .body(ApiResponse.builder()
-                        .success(false)
-                        .message(ex.getMessage())
-                        .data(null)
-                        .timestamp(LocalDateTime.now())
-                        .build());
-    }
-
-
     @ExceptionHandler(MaxUploadSizeExceededException.class)
     public ResponseEntity<ApiResponse<Object>> handleMaxSize(MaxUploadSizeExceededException ex) {
         logger.warn("File size limit exceeded: {}", ex.getMessage());

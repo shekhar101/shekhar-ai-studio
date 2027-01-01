@@ -23,10 +23,6 @@ public class ChatRequestDto {
 
     private String conversationId;
 
-    private Boolean webSearch;
-
-    private Integer webSearchMaxResults;
-
     private String timeZone;
 
 }
