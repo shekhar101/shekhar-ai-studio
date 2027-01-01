@@ -7,6 +7,7 @@ import com.shekhar.ai.studio.entity.Conversation;
 import com.shekhar.ai.studio.entity.User;
 import com.shekhar.ai.studio.exception.ResourceNotFoundException;
 import com.shekhar.ai.studio.exception.DocumentProcessingException;
+import com.shekhar.ai.studio.exception.AiProviderErrors;
 import com.shekhar.ai.studio.repository.ConversationRepository;
 import jakarta.validation.constraints.NotBlank;
 import lombok.RequiredArgsConstructor;
@@ -14,9 +15,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.memory.ChatMemory;
-import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.document.Document;
-import org.springframework.ai.openai.OpenAiChatOptions;
 import org.springframework.ai.vectorstore.SearchRequest;
 import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.ai.vectorstore.filter.Filter;
@@ -46,8 +45,7 @@ public class RagService {
 
     private final VectorStore vectorStore;
     private final AppProperties appProperties;
-    private final ChatClient chatClient;
-    private final ChatModel chatModel;
+    private final ChatModelRouter chatModelRouter;
 
     private final ConversationRepository conversationRepository;
     private final GuestWorkspaceService guestWorkspaceService;
@@ -102,6 +100,7 @@ public class RagService {
             String guestSessionId
     ) {
         log.info("Streaming query: '{}'", requestDto.getQuestion());
+        ChatClient chatClient = chatModelRouter.getClient(requestDto.getModel());
         String conversationId = requestDto.getConversationId() != null ? requestDto.getConversationId() : UUID.randomUUID().toString();
         requestDto.setConversationId(conversationId);
         ensureConversationExists(conversationId, user, requestDto.getQuestion(), guestSessionId);
@@ -124,7 +123,6 @@ public class RagService {
                 .system(s -> s.param("doc_context", contextText)
                         .param("current_date", currentDate(requestDto.getTimeZone())))
                 .user(requestDto.getQuestion())
-                .options(chatOptions())
                 .advisors(a -> a.param(ChatMemory.CONVERSATION_ID,
                         memoryConversationId(user, guestSessionId, conversationId)))
                 .stream()
@@ -135,9 +133,12 @@ public class RagService {
                     return Flux.just(ServerSentEvent.builder((Object) "[DONE]").build());
                 }))
                 .onErrorResume(error -> {
-                    log.error("Answer stream failed for conversation '{}'", conversationId, error);
+                    logProviderFailure("Answer stream", conversationId, requestDto.getModel(), error);
                     return Flux.just(
-                            ServerSentEvent.builder((Object) "Answer stream failed. Check backend logs.")
+                            ServerSentEvent.builder((Object) answerErrorMessage(
+                                            error,
+                                            "Answer stream failed. Check backend logs."
+                                    ))
                                     .event("error")
                                     .build(),
                             ServerSentEvent.builder((Object) "[DONE]").build()
@@ -152,6 +153,7 @@ public class RagService {
             MultipartFile[] files,
             String conversationId,
             String timeZone,
+            String model,
             User user,
             String guestSessionId
     ) {
@@ -165,6 +167,7 @@ public class RagService {
             throw new IllegalArgumentException("A maximum of 5 images can be attached");
         }
 
+        ChatClient chatClient = chatModelRouter.getClient(model);
         String resolvedConversationId = conversationId != null ? conversationId : UUID.randomUUID().toString();
         ensureConversationExists(resolvedConversationId, user, question, guestSessionId);
 
@@ -194,7 +197,6 @@ public class RagService {
                 .system(s -> s.param("doc_context", "")
                         .param("current_date", currentDate(timeZone)))
                 .user(u -> u.text(question).media(media))
-                .options(chatOptions())
                 .advisors(a -> a.param(ChatMemory.CONVERSATION_ID,
                         memoryConversationId(user, guestSessionId, resolvedConversationId)))
                 .stream()
@@ -204,9 +206,12 @@ public class RagService {
         return answerStream
                 .concatWith(Flux.just(ServerSentEvent.builder((Object) "[DONE]").build()))
                 .onErrorResume(error -> {
-                    log.error("Image answer stream failed for conversation '{}'", resolvedConversationId, error);
+                    logProviderFailure("Image answer stream", resolvedConversationId, model, error);
                     return Flux.just(
-                            ServerSentEvent.builder((Object) "Image answer failed. Check that the configured chat model supports vision.")
+                            ServerSentEvent.builder((Object) answerErrorMessage(
+                                            error,
+                                            "Image answer failed. Check that the configured chat model supports vision."
+                                    ))
                                     .event("error")
                                     .build(),
                             ServerSentEvent.builder((Object) "[DONE]").build()
@@ -214,12 +219,22 @@ public class RagService {
                 });
     }
 
-    private OpenAiChatOptions.Builder chatOptions() {
-        Map<String, Object> extraBody = Map.of(
-                "tools",
-                List.of(Map.<String, Object>of("type", "openrouter:web_search"))
-        );
-        return ((OpenAiChatOptions) chatModel.getOptions()).mutate().extraBody(extraBody);
+    private void logProviderFailure(String operation, String conversationId, String requestedModel, Throwable error) {
+        if (AiProviderErrors.isUsageLimitExceeded(error)) {
+            String model = requestedModel == null || requestedModel.isBlank()
+                    ? appProperties.getChat().getDefaultModel()
+                    : requestedModel;
+            log.warn("AI_PROVIDER_RATE_LIMIT operation='{}' conversation='{}' model='{}'",
+                    operation, conversationId, model);
+        } else {
+            log.error("{} failed for conversation '{}'", operation, conversationId, error);
+        }
+    }
+
+    static String answerErrorMessage(Throwable error, String fallbackMessage) {
+        return AiProviderErrors.isUsageLimitExceeded(error)
+                ? AiProviderErrors.USAGE_LIMIT_MESSAGE
+                : fallbackMessage;
     }
 
     private String currentDate(String timeZone) {

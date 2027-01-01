@@ -8,6 +8,9 @@ import lombok.Setter;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.context.annotation.Configuration;
 
+import java.util.ArrayList;
+import java.util.List;
+
 @Configuration
 @ConfigurationProperties(prefix = "app")
 @Getter
@@ -16,6 +19,7 @@ public class AppProperties {
 
     private RagProperties rag = new RagProperties();
     private CorsProperties cors = new CorsProperties();
+    private ChatProperties chat = new ChatProperties();
 
     @Getter
     @Setter
@@ -39,5 +43,29 @@ public class AppProperties {
 //        private int chunkOverlap = 100;
         private int topK = 5;
         private double similarityThreshold = 0.0;
+    }
+
+    @Getter
+    @Setter
+    public static class ChatProperties {
+        private String defaultModel = "openai/gpt-4o-mini";
+        private List<ModelOption> models = new ArrayList<>(List.of(
+                new ModelOption("openai/gpt-4o-mini", "GPT-4o Mini", "openai", "gpt-4o-mini", ""),
+                new ModelOption("anthropic/claude-haiku-4-5", "Claude Haiku 4.5", "anthropic", "claude-haiku-4-5", ""),
+                new ModelOption("google/gemini-3.5-flash-lite", "Gemini 3.5 Flash Lite", "google", "gemini-3.5-flash-lite", ""),
+                new ModelOption("openrouter/free", "OpenRouter Free", "openrouter", "openrouter/free", "")
+        ));
+    }
+
+    @Getter
+    @Setter
+    @AllArgsConstructor
+    @NoArgsConstructor
+    public static class ModelOption {
+        private String id;
+        private String name;
+        private String provider;
+        private String model;
+        private String apiKey;
     }
 }

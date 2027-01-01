@@ -23,7 +23,7 @@ import AiIcon from './AiIcon';
 import { chatApi } from '../services/api';
 import { useDocumentStore } from '../store/documentStore';
 import { useConversationStore } from '../store/conversationStore';
-import type { ConversationMessage, CitationDto } from '../types';
+import type { ChatModelOptions, ConversationMessage, CitationDto } from '../types';
 import { clsx } from 'clsx';
 import toast from 'react-hot-toast';
 
@@ -431,6 +431,9 @@ const ChatView: React.FC<ChatViewProps> = ({ onUploadClick }) => {
   const [isStreaming, setIsStreaming] = useState(false);
   const [showTemplates, setShowTemplates] = useState(true);
   const [selectedImages, setSelectedImages] = useState<File[]>([]);
+  const [modelOptions, setModelOptions] = useState<ChatModelOptions | null>(null);
+  const [selectedModel, setSelectedModel] = useState('');
+  const [modelsLoading, setModelsLoading] = useState(true);
 
   const abortRef = useRef<AbortController | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -440,6 +443,31 @@ const ChatView: React.FC<ChatViewProps> = ({ onUploadClick }) => {
   const imageInputRef = useRef<HTMLInputElement>(null);
 
   const selectedDoc = documents.find((d) => d.id === selectedDocumentId);
+
+  useEffect(() => {
+    let active = true;
+    chatApi.getModels()
+      .then(({ data }) => {
+        if (!active) return;
+        setModelOptions(data);
+        const savedModel = localStorage.getItem('chat-model');
+        const initialModel = data.models.some((model) => model.id === savedModel)
+          ? savedModel!
+          : data.defaultModel;
+        setSelectedModel(initialModel);
+      })
+      .catch((error: unknown) => {
+        if (active) toast.error(error instanceof Error ? error.message : 'Failed to load chat models');
+      })
+      .finally(() => {
+        if (active) setModelsLoading(false);
+      });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    if (selectedModel) localStorage.setItem('chat-model', selectedModel);
+  }, [selectedModel]);
 
   useEffect(() => {
     setShowTemplates(true);
@@ -483,7 +511,7 @@ const ChatView: React.FC<ChatViewProps> = ({ onUploadClick }) => {
     try {
       const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
       const response = images.length
-        ? await chatApi.streamImages(question, images, convId, timeZone, controller.signal)
+        ? await chatApi.streamImages(question, images, convId, timeZone, selectedModel, controller.signal)
         : await chatApi.stream(
             {
               question,
@@ -491,6 +519,7 @@ const ChatView: React.FC<ChatViewProps> = ({ onUploadClick }) => {
               topK: 5,
               conversationId: convId,
               timeZone,
+              model: selectedModel,
             },
             controller.signal
           );
@@ -643,14 +672,16 @@ const ChatView: React.FC<ChatViewProps> = ({ onUploadClick }) => {
         updateLastMessageContent(convId, assistantMsgId, 'Response generation stopped.', false);
       } else {
         const msg = err instanceof Error ? err.message : 'Stream failed';
-        toast.error(msg);
+        if (!msg.toLowerCase().includes('usage limit exceeded')) {
+          toast.error(msg);
+        }
         updateLastMessageContent(convId, assistantMsgId, `❌ ${msg}`, false);
       }
     } finally {
       setIsStreaming(false);
       abortRef.current = null;
     }
-  }, [selectedDocumentId, appendMessage, updateLastMessageContent, updateMessageMetadata]);
+  }, [selectedDocumentId, selectedModel, appendMessage, updateLastMessageContent, updateMessageMetadata]);
 
   /* ── Send dispatcher ── */
   const sendMessage = useCallback(async (question: string) => {
@@ -853,9 +884,26 @@ const ChatView: React.FC<ChatViewProps> = ({ onUploadClick }) => {
 
         {/* Footer hint */}
         <div className="flex items-center justify-between mt-2 px-1">
-          <p className="text-[11px] text-slate-600">
-            Enter to send · Shift+Enter for new line
-          </p>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <label className="flex items-center gap-1.5 text-[11px] text-slate-500">
+              <Sparkles className="h-3.5 w-3.5 text-blue-400" />
+              <span className="sr-only">Chat model</span>
+              <select
+                aria-label="Chat model"
+                value={selectedModel}
+                onChange={(event) => setSelectedModel(event.target.value)}
+                disabled={isBusy || modelsLoading || !modelOptions?.models.length}
+                className="max-w-48 cursor-pointer rounded-md border border-slate-700 bg-[#111827] px-2 py-1 text-[11px] text-slate-300 outline-none hover:border-blue-500/50 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {modelsLoading && <option value="">Loading models…</option>}
+                {!modelsLoading && !modelOptions?.models.length && <option value="">Models unavailable</option>}
+                {modelOptions?.models.map((model) => (
+                  <option key={model.id} value={model.id}>{model.name}</option>
+                ))}
+              </select>
+            </label>
+            <p className="text-[11px] text-slate-600">Enter to send · Shift+Enter for new line</p>
+          </div>
           <div className="flex items-center gap-2">
             {charCount > 0 && (
               <span className={clsx('text-[11px]', charCount > 1000 ? 'text-amber-500' : 'text-slate-600')}>

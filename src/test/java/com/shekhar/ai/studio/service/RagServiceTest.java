@@ -9,15 +9,37 @@ import org.junit.jupiter.api.Test;
 
 import java.util.Optional;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.*;
 
 class RagServiceTest {
 
     @Test
+    void explainsProviderUsageLimitErrors() {
+        String message = RagService.answerErrorMessage(
+                new RuntimeException("429: You have no credits remaining"),
+                "generic failure"
+        );
+
+        assertEquals(
+                "Usage limit exceeded for the selected model. Check the provider account's credits or billing, or choose another model.",
+                message
+        );
+    }
+
+    @Test
+    void preservesGenericProviderErrorFallback() {
+        assertEquals(
+                "generic failure",
+                RagService.answerErrorMessage(new RuntimeException("Connection failed"), "generic failure")
+        );
+    }
+
+    @Test
     void refusesToReuseAnotherUsersConversation() {
         ConversationRepository repository = mock(ConversationRepository.class);
-        RagService service = new RagService(null, null, null, null, repository, null);
+        RagService service = new RagService(null, null, mock(ChatModelRouter.class), repository, null);
         User user = User.builder().id(42L).build();
         ChatRequestDto request = ChatRequestDto.builder()
                 .conversationId("another-users-conversation")

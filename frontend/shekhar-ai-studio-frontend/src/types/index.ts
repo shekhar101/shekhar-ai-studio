@@ -89,6 +89,18 @@ export interface ChatRequestDto {
   minSimilarity?: number;
   conversationId?: string;
   timeZone?: string;
+  model?: string;
+}
+
+export interface ChatModelOption {
+  id: string;
+  name: string;
+  provider: string;
+}
+
+export interface ChatModelOptions {
+  defaultModel: string;
+  models: ChatModelOption[];
 }
 
 export interface SearchRequestDto {

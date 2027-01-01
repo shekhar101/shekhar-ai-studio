@@ -25,4 +25,6 @@ public class ChatRequestDto {
 
     private String timeZone;
 
+    private String model;
+
 }

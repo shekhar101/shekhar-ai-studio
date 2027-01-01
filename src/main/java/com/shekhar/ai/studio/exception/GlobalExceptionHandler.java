@@ -105,6 +105,17 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<?> handleGeneric(Exception ex) {
+        if (AiProviderErrors.isUsageLimitExceeded(ex)) {
+            logger.warn("AI provider usage limit exceeded");
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                    .body(ApiResponse.builder()
+                            .success(false)
+                            .message(AiProviderErrors.USAGE_LIMIT_MESSAGE)
+                            .data(null)
+                            .timestamp(LocalDateTime.now())
+                            .build());
+        }
+
         logger.error("Unexpected error occurred: ", ex);
 
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)

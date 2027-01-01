@@ -15,24 +15,15 @@ spring:
         format_sql: false
 
 
-  # OpenRouter chat and Google embedding configurations
+  # Chat models are configured in app.chat.models and routed per request.
   ai:
     model:
-      chat: openai
+      chat: none
       embedding: google-genai
-    openai:
-      base-url: https://openrouter.ai/api/v1
-      api-key: ${OPENROUTER_API_KEY:}
-      timeout: 180s
-      chat:
-        options:
-          model: openrouter/free
-          temperature: 0.2
     google:
       genai:
-        api-key: ${GOOGLE_API_KEY:}
         embedding:
-          api-key: ${GOOGLE_API_KEY:}
+          api-key: ${GOOGLE_EMBEDDING_API_KEY:${GOOGLE_API_KEY:}}
           text:
             model: ${GOOGLE_EMBEDDING_MODEL:gemini-embedding-001}
             dimensions: 768
@@ -59,6 +50,29 @@ app:
 #    chunk-overlap: 100
     top-k: 5
     similarity-threshold: 0.0
+  chat:
+    default-model: google/gemini-3.5-flash-lite
+    models:
+      - id: google/gemini-3.5-flash-lite
+        name: Google Gemini 3.5 Flash Lite
+        provider: google
+        model: gemini-3.5-flash-lite
+        api-key: ${GOOGLE_CHAT_API_KEY:${GOOGLE_API_KEY:}}
+      - id: openai/gpt-4o-mini
+        name: GPT-4o Mini
+        provider: openai
+        model: gpt-4o-mini
+        api-key: ${OPENAI_API_KEY:}
+      - id: anthropic/claude-haiku-4-5
+        name: Claude Haiku 4.5
+        provider: anthropic
+        model: claude-haiku-4-5
+        api-key: ${ANTHROPIC_API_KEY:}
+      - id: openrouter/free
+        name: OpenRouter Free
+        provider: openrouter
+        model: openrouter/free
+        api-key: ${OPENROUTER_API_KEY:}
   cors:
     allowed-origins: "*"
     allowed-methods: GET,POST,PUT,DELETE,OPTIONS
@@ -80,3 +94,4 @@ bootui:
 logging:
   level:
     org.springframework.ai.chat.client.advisor: WARN
+    org.springframework.ai.chat.model.MessageAggregator: OFF

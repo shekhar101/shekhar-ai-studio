@@ -1,5 +1,6 @@
 package com.shekhar.ai.studio.controller;
 
+import com.shekhar.ai.studio.config.AppProperties;
 import com.shekhar.ai.studio.dto.*;
 import com.shekhar.ai.studio.entity.User;
 import com.shekhar.ai.studio.service.GuestWorkspaceService;
@@ -26,9 +27,24 @@ import java.time.LocalDateTime;
 @RequiredArgsConstructor
 public class ChatController {
 
-
     private final RagService ragService;
+    private final AppProperties appProperties;
 
+    @GetMapping("/models")
+    @Operation(summary = "List chat models available for selection")
+    public ResponseEntity<ApiResponse<ChatModelOptionsDto>> getModels() {
+        ChatModelOptionsDto options = new ChatModelOptionsDto(
+                appProperties.getChat().getDefaultModel(),
+                appProperties.getChat().getModels().stream()
+                        .map(model -> new ChatModelOptionDto(model.getId(), model.getName(), model.getProvider()))
+                        .toList()
+        );
+        return ResponseEntity.ok(ApiResponse.<ChatModelOptionsDto>builder()
+                .success(true)
+                .data(options)
+                .timestamp(LocalDateTime.now())
+                .build());
+    }
 
     @PostMapping(value = "/stream", produces = org.springframework.http.MediaType.TEXT_EVENT_STREAM_VALUE)
     @Operation(summary = "Stream real-time Q&A answer tokens via Server-Sent Events (SSE)")
@@ -48,11 +64,12 @@ public class ChatController {
             @RequestParam("files") MultipartFile[] files,
             @RequestParam(name = "conversationId", required = false) String conversationId,
             @RequestParam(name = "timeZone", required = false) String timeZone,
+            @RequestParam(name = "model", required = false) String model,
             Authentication authentication,
             @RequestHeader(name = GuestWorkspaceService.SESSION_HEADER, required = false) String guestSessionId
     ) {
         User user = (User) authentication.getPrincipal();
-        return ragService.streamImageQuestionAnswer(question, files, conversationId, timeZone, user, guestSessionId);
+        return ragService.streamImageQuestionAnswer(question, files, conversationId, timeZone, model, user, guestSessionId);
     }
 
 
