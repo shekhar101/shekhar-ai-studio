@@ -1,7 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import {
   Bot, PanelLeft, FileText, ChevronRight, MessageSquare, Search, Layers, ChartNoAxesCombined,
-  MessageSquarePlus,
   LogOut, Shield, ChevronDown
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
@@ -9,13 +8,11 @@ import { useDocumentStore } from '../store/documentStore';
 import { useAuthStore } from '../store/authStore';
 import { clsx } from 'clsx';
 import { authEnabled } from '../config/auth';
-import { useConversationStore } from '../store/conversationStore';
 
 interface NavbarProps {}
 
 const Navbar: React.FC<NavbarProps> = () => {
   const { activeTab, setActiveTab, isSidebarOpen, setIsSidebarOpen, documents, selectedDocumentId } = useDocumentStore();
-  const { newChat } = useConversationStore();
   const { user, logout } = useAuthStore();
   const navigate = useNavigate();
 
@@ -86,21 +83,6 @@ const Navbar: React.FC<NavbarProps> = () => {
       {/* Right: workspace controls and account */}
       <div className="flex items-center gap-1.5 sm:gap-2 justify-end w-auto min-w-0 flex-shrink-0">
         <div className="flex items-center gap-0.5 sm:gap-1 bg-slate-950/70 border border-slate-700/80 rounded-xl p-1 shadow-inner shadow-black/10">
-          <button
-            onClick={() => {
-              newChat();
-              setActiveTab('chat');
-              if (window.matchMedia('(max-width: 767px)').matches) setIsSidebarOpen(false);
-            }}
-            aria-label="Start a new chat"
-            title="New chat"
-            className="flex items-center justify-center w-8 h-8 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800/80 transition-all cursor-pointer active:scale-95"
-          >
-            <MessageSquarePlus className="w-4 h-4" />
-          </button>
-
-          <div className="mx-0.5 h-5 w-px bg-slate-700/80" />
-
           <nav role="tablist" aria-label="Workspace views" className="flex items-center gap-0.5">
             {tabs.map(({ id, label, icon: Icon }) => (
               <button

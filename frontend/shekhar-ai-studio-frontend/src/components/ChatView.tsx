@@ -18,7 +18,7 @@ import 'prismjs/components/prism-markdown';
 import {
   Send, Bot, User, Loader2, ChevronDown, ChevronUp, FileText,
   Zap, Sparkles, RotateCcw, Square, Copy, Check, Radio, RadioOff,
-  Globe, Earth, Upload, MessageSquare, Search, Layers,
+  Globe, Earth, Upload, MessageSquare, MessageSquarePlus, Search, Layers,
 } from 'lucide-react';
 import { chatApi } from '../services/api';
 import { useDocumentStore } from '../store/documentStore';
@@ -758,6 +758,14 @@ const ChatView: React.FC<ChatViewProps> = ({ onUploadClick }) => {
   return (
     <div className="flex h-full min-h-0 flex-col bg-[#0f172a]">
       <div className="flex items-center justify-end gap-2 px-3 sm:px-6 py-2 border-b border-slate-800/60 flex-shrink-0">
+        <button
+          onClick={handleNewChat}
+          aria-label="Start a new chat"
+          title="New chat"
+          className="flex items-center justify-center w-8 h-8 rounded-lg border border-slate-700/80 bg-slate-900/70 text-slate-400 hover:text-white hover:bg-slate-800/80 transition-all cursor-pointer active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+        >
+          <MessageSquarePlus className="w-4 h-4" />
+        </button>
         <div className="flex items-center rounded-lg border border-slate-700/80 bg-slate-900/70 p-0.5">
           <button
             onClick={() => setWebSearchEnabled(!webSearchEnabled)}
