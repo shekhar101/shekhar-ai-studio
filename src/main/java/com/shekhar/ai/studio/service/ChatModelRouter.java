@@ -18,7 +18,9 @@ import org.springframework.ai.openai.OpenAiChatOptions;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
+import java.time.Duration;
 import java.util.Locale;
+import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 
@@ -27,6 +29,7 @@ import java.util.concurrent.ConcurrentMap;
 public class ChatModelRouter {
 
     private static final String OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1";
+    private static final String NVIDIA_BASE_URL = "https://integrate.api.nvidia.com/v1";
 
     private final AppProperties appProperties;
     private final ChatMemory chatMemory;
@@ -55,6 +58,7 @@ public class ChatModelRouter {
         ChatModel model = switch (provider) {
             case "openai" -> openAiModel(option, "https://api.openai.com/v1");
             case "openrouter" -> openAiModel(option, OPENROUTER_BASE_URL);
+            case "nvidia" -> nvidiaModel(option);
             case "anthropic" -> AnthropicChatModel.builder()
                     .options(AnthropicChatOptions.builder()
                             .apiKey(option.getApiKey())
@@ -72,13 +76,28 @@ public class ChatModelRouter {
     }
 
     private ChatModel openAiModel(AppProperties.ModelOption option, String baseUrl) {
-        OpenAiChatOptions.Builder options = OpenAiChatOptions.builder()
+        return OpenAiChatModel.builder()
+                .options(openAiOptions(option, baseUrl).build())
+                .build();
+    }
+
+    private ChatModel nvidiaModel(AppProperties.ModelOption option) {
+        OpenAiChatOptions options = openAiOptions(option, NVIDIA_BASE_URL)
+                .temperature(0.5)
+                .maxTokens(1024)
+                .timeout(Duration.ofMinutes(3))
+                .extraBody(Map.of("chat_template_kwargs", Map.of("enable_thinking", true)))
+                .build();
+
+        return OpenAiChatModel.builder().options(options).build();
+    }
+
+    private OpenAiChatOptions.Builder openAiOptions(AppProperties.ModelOption option, String baseUrl) {
+        return OpenAiChatOptions.builder()
                 .apiKey(option.getApiKey())
                 .baseUrl(baseUrl)
                 .model(option.getModel())
                 .temperature(0.2);
-
-        return OpenAiChatModel.builder().options(options.build()).build();
     }
 
     private ChatModel googleModel(AppProperties.ModelOption option) {

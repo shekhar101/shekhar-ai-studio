@@ -51,7 +51,7 @@ app:
     top-k: 5
     similarity-threshold: 0.0
   chat:
-    default-model: google/gemini-3.5-flash-lite
+    default-model: qwen/qwen4-35b-a3b
     models:
       - id: google/gemini-3.5-flash-lite
         name: Google Gemini 3.5 Flash Lite
@@ -68,6 +68,11 @@ app:
         provider: anthropic
         model: claude-haiku-4-5
         api-key: ${ANTHROPIC_API_KEY:}
+      - id: qwen/qwen4-35b-a3b
+        name: Qwen4 35B A3B
+        provider: nvidia
+        model: qwen/qwen4-35b-a3b
+        api-key: ${NVIDIA_API_KEY:}
       - id: openrouter/free
         name: OpenRouter Free
         provider: openrouter
