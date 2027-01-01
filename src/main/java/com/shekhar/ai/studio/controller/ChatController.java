@@ -13,6 +13,7 @@ import org.springframework.http.codec.ServerSentEvent;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import reactor.core.publisher.Flux;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.time.LocalDateTime;
 
@@ -38,6 +39,20 @@ public class ChatController {
     ){
         User user= (User) authentication.getPrincipal();
         return ragService.streamQuestionAnswer(requestDto,user,guestSessionId);
+    }
+
+    @PostMapping(value = "/stream-images", consumes = org.springframework.http.MediaType.MULTIPART_FORM_DATA_VALUE, produces = org.springframework.http.MediaType.TEXT_EVENT_STREAM_VALUE)
+    @Operation(summary = "Stream a vision chat response for uploaded images")
+    public Flux<ServerSentEvent<Object>> streamImages(
+            @RequestParam("question") String question,
+            @RequestParam("files") MultipartFile[] files,
+            @RequestParam(name = "conversationId", required = false) String conversationId,
+            @RequestParam(name = "timeZone", required = false) String timeZone,
+            Authentication authentication,
+            @RequestHeader(name = GuestWorkspaceService.SESSION_HEADER, required = false) String guestSessionId
+    ) {
+        User user = (User) authentication.getPrincipal();
+        return ragService.streamImageQuestionAnswer(question, files, conversationId, timeZone, user, guestSessionId);
     }
 
 

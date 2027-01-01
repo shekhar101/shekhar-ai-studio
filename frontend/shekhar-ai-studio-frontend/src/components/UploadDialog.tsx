@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import axios from 'axios';
 import { useDropzone } from 'react-dropzone';
 import {
@@ -14,6 +14,7 @@ import { clsx } from 'clsx';
 interface UploadDialogProps {
   isOpen: boolean;
   onClose: () => void;
+  initialFiles?: File[];
 }
 
 const ACCEPTED_TYPES: Record<string, string[]> = {
@@ -39,10 +40,24 @@ function getFileIcon(name: string) {
   return <File className="w-4 h-4 text-slate-400" />;
 }
 
-const UploadDialog: React.FC<UploadDialogProps> = ({ isOpen, onClose }) => {
+const UploadDialog: React.FC<UploadDialogProps> = ({ isOpen, onClose, initialFiles }) => {
   const [files, setFiles] = useState<UploadingFile[]>([]);
   const [isUploading, setIsUploading] = useState(false);
   const { fetchDocuments, setSelectedDocumentId } = useDocumentStore();
+
+  useEffect(() => {
+    if (isOpen && initialFiles?.length) {
+      setFiles((current) => [
+        ...current,
+        ...initialFiles.map((file) => ({
+          id: crypto.randomUUID(),
+          file,
+          progress: 0,
+          status: 'pending' as const,
+        })),
+      ]);
+    }
+  }, [isOpen, initialFiles]);
 
   const onDrop = useCallback((accepted: File[]) => {
     const newFiles: UploadingFile[] = accepted.map((f) => ({

@@ -141,6 +141,43 @@ export const chatApi = {
 
     return response;
   },
+
+  streamImages: async (
+    question: string,
+    files: File[],
+    conversationId: string,
+    timeZone: string,
+    signal?: AbortSignal
+  ): Promise<Response> => {
+    const token = useAuthStore.getState().token;
+    const headers: Record<string, string> = {};
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`;
+    }
+    const { isGuest } = useAuthStore.getState();
+    if (!authEnabled || isGuest) {
+      headers['X-Guest-Session'] = getGuestSessionId();
+    }
+
+    const formData = new FormData();
+    formData.append('question', question);
+    formData.append('conversationId', conversationId);
+    formData.append('timeZone', timeZone);
+    files.forEach((file) => formData.append('files', file));
+
+    const response = await fetch(`${API_BASE_URL}/chat/stream-images`, {
+      method: 'POST',
+      headers,
+      body: formData,
+      signal,
+    });
+
+    if (authEnabled && response.status === 401) {
+      useAuthStore.getState().logout();
+      window.location.href = '/login';
+    }
+    return response;
+  },
 };
 
 export default api;

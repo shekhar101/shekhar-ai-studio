@@ -6,6 +6,7 @@ import com.shekhar.ai.studio.dto.*;
 import com.shekhar.ai.studio.entity.Conversation;
 import com.shekhar.ai.studio.entity.User;
 import com.shekhar.ai.studio.exception.ResourceNotFoundException;
+import com.shekhar.ai.studio.exception.DocumentProcessingException;
 import com.shekhar.ai.studio.repository.ConversationRepository;
 import jakarta.validation.constraints.NotBlank;
 import lombok.RequiredArgsConstructor;
@@ -23,6 +24,10 @@ import org.springframework.ai.vectorstore.filter.FilterExpressionBuilder;
 import org.springframework.http.codec.ServerSentEvent;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
+import org.springframework.ai.content.Media;
+import org.springframework.core.io.ByteArrayResource;
+import org.springframework.util.MimeTypeUtils;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.time.LocalDateTime;
 import java.time.DateTimeException;
@@ -140,6 +145,73 @@ public class RagService {
                 });
 
 
+    }
+
+    public Flux<ServerSentEvent<Object>> streamImageQuestionAnswer(
+            String question,
+            MultipartFile[] files,
+            String conversationId,
+            String timeZone,
+            User user,
+            String guestSessionId
+    ) {
+        if (question == null || question.isBlank()) {
+            throw new IllegalArgumentException("Question cannot be empty");
+        }
+        if (files == null || files.length == 0) {
+            throw new IllegalArgumentException("At least one image is required");
+        }
+        if (files.length > 5) {
+            throw new IllegalArgumentException("A maximum of 5 images can be attached");
+        }
+
+        String resolvedConversationId = conversationId != null ? conversationId : UUID.randomUUID().toString();
+        ensureConversationExists(resolvedConversationId, user, question, guestSessionId);
+
+        Media[] media = new Media[files.length];
+        for (int i = 0; i < files.length; i++) {
+            MultipartFile file = files[i];
+            if (file.isEmpty()) {
+                throw new IllegalArgumentException("An attached image is empty");
+            }
+            if (file.getContentType() == null || !file.getContentType().startsWith("image/")) {
+                throw new IllegalArgumentException("Only image files are supported");
+            }
+            try {
+                ByteArrayResource resource = new ByteArrayResource(file.getBytes()) {
+                    @Override
+                    public String getFilename() {
+                        return file.getOriginalFilename();
+                    }
+                };
+                media[i] = new Media(MimeTypeUtils.parseMimeType(file.getContentType()), resource);
+            } catch (Exception e) {
+                throw new DocumentProcessingException("Failed to read attached image", e);
+            }
+        }
+
+        Flux<ServerSentEvent<Object>> answerStream = chatClient.prompt()
+                .system(s -> s.param("doc_context", "")
+                        .param("current_date", currentDate(timeZone)))
+                .user(u -> u.text(question).media(media))
+                .options(chatOptions())
+                .advisors(a -> a.param(ChatMemory.CONVERSATION_ID,
+                        memoryConversationId(user, guestSessionId, resolvedConversationId)))
+                .stream()
+                .content()
+                .map(token -> ServerSentEvent.builder((Object) token).build());
+
+        return answerStream
+                .concatWith(Flux.just(ServerSentEvent.builder((Object) "[DONE]").build()))
+                .onErrorResume(error -> {
+                    log.error("Image answer stream failed for conversation '{}'", resolvedConversationId, error);
+                    return Flux.just(
+                            ServerSentEvent.builder((Object) "Image answer failed. Check that the configured chat model supports vision.")
+                                    .event("error")
+                                    .build(),
+                            ServerSentEvent.builder((Object) "[DONE]").build()
+                    );
+                });
     }
 
     private OpenAiChatOptions.Builder chatOptions() {

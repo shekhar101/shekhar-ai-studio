@@ -17,7 +17,7 @@ import 'prismjs/components/prism-markdown';
 import {
   Send, User, ChevronDown, ChevronUp, FileText,
   Zap, Sparkles, RotateCcw, Square, Copy, Check,
-  Globe, Upload, MessageSquare, Search, Layers,
+  Globe, Upload, MessageSquare, Search, Layers, Image as ImageIcon, X,
 } from 'lucide-react';
 import AiIcon from './AiIcon';
 import { chatApi } from '../services/api';
@@ -410,7 +410,7 @@ const MessageBubble: React.FC<{ message: ConversationMessage }> = ({ message }) 
 
 /* ─── Main ChatView ──────────────────────────────────────────────── */
 interface ChatViewProps {
-  onUploadClick: () => void;
+  onUploadClick: (files: File[]) => void;
 }
 
 const ChatView: React.FC<ChatViewProps> = ({ onUploadClick }) => {
@@ -430,18 +430,21 @@ const ChatView: React.FC<ChatViewProps> = ({ onUploadClick }) => {
   const [input, setInput] = useState('');
   const [isStreaming, setIsStreaming] = useState(false);
   const [showTemplates, setShowTemplates] = useState(true);
+  const [selectedImages, setSelectedImages] = useState<File[]>([]);
 
   const abortRef = useRef<AbortController | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const chatContainerRef = useRef<HTMLDivElement>(null);
   const shouldAutoScrollRef = useRef(true);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const imageInputRef = useRef<HTMLInputElement>(null);
 
   const selectedDoc = documents.find((d) => d.id === selectedDocumentId);
 
   useEffect(() => {
     setShowTemplates(true);
     setInput('');
+    setSelectedImages([]);
   }, [chatResetKey]);
 
   const handleScroll = useCallback(() => {
@@ -459,7 +462,7 @@ const ChatView: React.FC<ChatViewProps> = ({ onUploadClick }) => {
   }, [messages.length, isStreaming]);
 
   /* ── Stream handler ── */
-  const sendStreaming = useCallback(async (question: string, convId: string) => {
+  const sendStreaming = useCallback(async (question: string, convId: string, images: File[] = []) => {
     const assistantMsgId = crypto.randomUUID();
     const startTime = Date.now();
 
@@ -478,16 +481,19 @@ const ChatView: React.FC<ChatViewProps> = ({ onUploadClick }) => {
     abortRef.current = controller;
 
     try {
-      const response = await chatApi.stream(
-        {
-          question,
-          documentId: selectedDocumentId ?? undefined,
-          topK: 5,
-          conversationId: convId,
-          timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-        },
-        controller.signal
-      );
+      const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      const response = images.length
+        ? await chatApi.streamImages(question, images, convId, timeZone, controller.signal)
+        : await chatApi.stream(
+            {
+              question,
+              documentId: selectedDocumentId ?? undefined,
+              topK: 5,
+              conversationId: convId,
+              timeZone,
+            },
+            controller.signal
+          );
 
       if (!response.ok) {
         let errorDetail = `HTTP ${response.status}`;
@@ -648,24 +654,29 @@ const ChatView: React.FC<ChatViewProps> = ({ onUploadClick }) => {
 
   /* ── Send dispatcher ── */
   const sendMessage = useCallback(async (question: string) => {
-    if (!question.trim() || isStreaming) return;
+    if ((!question.trim() && selectedImages.length === 0) || isStreaming) return;
     setShowTemplates(false);
 
     const convId = activeConversationId || crypto.randomUUID();
+    const messageText = question.trim() || 'Analyze these images';
     const userMsg: ConversationMessage = {
       id: crypto.randomUUID(),
       messageType: 'USER',
-      content: question.trim(),
+      content: selectedImages.length
+        ? `${messageText}\n\n📷 ${selectedImages.map((file) => file.name).join(', ')}`
+        : messageText,
       createdAt: new Date().toISOString(),
     };
 
+    const imagesToSend = [...selectedImages];
     setInput('');
+    setSelectedImages([]);
     if (inputRef.current) { inputRef.current.style.height = 'auto'; }
 
     await appendMessage(convId, userMsg);
-    await sendStreaming(question.trim(), convId);
+    await sendStreaming(messageText, convId, imagesToSend);
     inputRef.current?.focus();
-  }, [isStreaming, activeConversationId, appendMessage, sendStreaming]);
+  }, [isStreaming, activeConversationId, selectedImages, appendMessage, sendStreaming]);
 
   const stopStream = () => {
     abortRef.current?.abort();
@@ -717,6 +728,59 @@ const ChatView: React.FC<ChatViewProps> = ({ onUploadClick }) => {
 
       {/* ── Input area ── */}
       <div className="chat-composer composer-shell relative z-10 px-3 sm:px-6 pt-3 sm:pt-4 border-t border-slate-800/80 flex-shrink-0 bg-[#0b1120]/95 backdrop-blur-xl">
+        <input
+          ref={imageInputRef}
+          type="file"
+          accept="image/*,.pdf,.docx,.txt,.md,.csv,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/markdown,text/csv"
+          multiple
+          className="hidden"
+          onChange={(event) => {
+            const chosenFiles = Array.from(event.target.files || []);
+            const images: File[] = [];
+            const documents: File[] = [];
+            const supportedDocumentExtensions = ['pdf', 'docx', 'txt', 'md', 'csv'];
+            const supportedImageExtensions = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'heic', 'heif'];
+
+            chosenFiles.forEach((file) => {
+              const extension = file.name.split('.').pop()?.toLowerCase() ?? '';
+              if (file.type.startsWith('image/') || supportedImageExtensions.includes(extension)) {
+                images.push(file);
+              } else if (supportedDocumentExtensions.includes(extension)) {
+                documents.push(file);
+              }
+            });
+            const unsupportedCount = chosenFiles.length - images.length - documents.length;
+
+            setSelectedImages((current) => {
+              const availableSlots = Math.max(0, 5 - current.length);
+              if (images.length > availableSlots) toast.error('You can attach up to 5 images');
+              return [...current, ...images.slice(0, availableSlots)];
+            });
+            if (documents.length > 0) onUploadClick(documents);
+            if (unsupportedCount > 0) toast.error('Unsupported files were skipped');
+            event.target.value = '';
+          }}
+        />
+
+        {selectedImages.length > 0 && (
+          <div className="mb-2 flex flex-wrap gap-2">
+            {selectedImages.map((file, index) => (
+              <div key={`${file.name}-${index}`} className="flex items-center gap-2 rounded-lg border border-blue-500/20 bg-blue-500/10 px-2 py-1">
+                <ImageIcon className="h-3.5 w-3.5 text-blue-400" />
+                <span className="max-w-40 truncate text-xs text-slate-300">{file.name}</span>
+                <button
+                  type="button"
+                  onClick={() => setSelectedImages((current) => current.filter((_, i) => i !== index))}
+                  className="text-slate-500 hover:text-slate-300"
+                  aria-label={`Remove ${file.name}`}
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+
         {/* Streaming status */}
         {isStreaming && (
           <div className="flex items-center gap-2 mb-2">
@@ -734,10 +798,11 @@ const ChatView: React.FC<ChatViewProps> = ({ onUploadClick }) => {
           isBusy ? 'border-[#334155]' : 'border-[#334155] focus-within:border-blue-500/50'
         )}>
           <button
-            onClick={onUploadClick}
+            onClick={() => imageInputRef.current?.click()}
+            disabled={isBusy}
             className="flex-shrink-0 mb-0.5 p-2 text-slate-400 hover:text-blue-300 hover:bg-blue-500/10 border border-transparent hover:border-blue-500/20 rounded-xl transition-all cursor-pointer"
-            aria-label="Upload documents"
-            title="Upload documents"
+            aria-label="Attach documents or images"
+            title="Attach documents or images"
           >
             <Upload className="w-4 h-4" />
           </button>
@@ -752,6 +817,7 @@ const ChatView: React.FC<ChatViewProps> = ({ onUploadClick }) => {
             placeholder={
               isBusy ? 'Waiting for response…' :
               selectedDoc ? `Ask about "${selectedDoc.filename}"…` :
+              selectedImages.length ? 'Ask about the attached images…' :
               'Ask a question about your documents…'
             }
             rows={1}
@@ -777,7 +843,7 @@ const ChatView: React.FC<ChatViewProps> = ({ onUploadClick }) => {
           ) : (
             <button
               onClick={() => sendMessage(input)}
-              disabled={!input.trim() || isBusy}
+              disabled={(!input.trim() && selectedImages.length === 0) || isBusy}
               className="flex-shrink-0 p-2 bg-blue-600 hover:bg-blue-500 disabled:opacity-40 disabled:cursor-not-allowed text-white rounded-xl transition-all shadow-sm shadow-blue-500/25 cursor-pointer"
             >
               <Send className="w-4 h-4" />

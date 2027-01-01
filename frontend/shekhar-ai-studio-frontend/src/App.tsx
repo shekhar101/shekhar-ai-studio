@@ -39,6 +39,17 @@ const Dashboard: React.FC = () => {
   const user = useAuthStore((state) => state.user);
   const isGuest = useAuthStore((state) => state.isGuest);
   const [isUploadOpen, setIsUploadOpen] = useState(false);
+  const [uploadFiles, setUploadFiles] = useState<File[]>([]);
+
+  const openUploadDialog = (files: File[] = []) => {
+    setUploadFiles(files);
+    setIsUploadOpen(true);
+  };
+
+  const closeUploadDialog = () => {
+    setIsUploadOpen(false);
+    setUploadFiles([]);
+  };
 
   useEffect(() => {
     if (user && (!authEnabled || token || isGuest)) {
@@ -132,7 +143,7 @@ const Dashboard: React.FC = () => {
           {/* Main content */}
           <main id="workspace-content" role="tabpanel" className="min-h-0 min-w-0 flex-1 overflow-hidden">
             {activeTab === 'chat' && (
-              <ChatView onUploadClick={() => setIsUploadOpen(true)} />
+              <ChatView onUploadClick={openUploadDialog} />
             )}
             {activeTab === 'search' && <SearchView />}
             {activeTab === 'chunks' && <ChunksView />}
@@ -141,7 +152,7 @@ const Dashboard: React.FC = () => {
         </div>
       </div>
 
-      <UploadDialog isOpen={isUploadOpen} onClose={() => setIsUploadOpen(false)} />
+      <UploadDialog isOpen={isUploadOpen} onClose={closeUploadDialog} initialFiles={uploadFiles} />
     </div>
   );
 };
