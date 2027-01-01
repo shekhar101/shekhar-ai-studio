@@ -1,4 +1,5 @@
 import React, { useState, useCallback } from 'react';
+import axios from 'axios';
 import { useDropzone } from 'react-dropzone';
 import {
   X, Upload, FileText, CheckCircle, AlertCircle, Loader2, Plus,
@@ -83,7 +84,9 @@ const UploadDialog: React.FC<UploadDialogProps> = ({ isOpen, onClose }) => {
             )
           );
         } catch (err: unknown) {
-          const msg = err instanceof Error ? err.message : 'Upload failed';
+          const msg = axios.isAxiosError<{ message?: string }>(err)
+            ? err.response?.data?.message ?? err.message
+            : err instanceof Error ? err.message : 'Upload failed';
           setFiles((prev) => prev.map((f) => (f.id === uf.id ? { ...f, status: 'error', error: msg } : f)));
         }
       })

@@ -20,4 +20,6 @@ public interface DocumentMetadataRepo extends JpaRepository<DocumentMetadata, UU
 
     Optional<DocumentMetadata> findByIdAndUser(UUID id, User user);
 
+    boolean existsByUser_IdAndContentHash(Long userId, String contentHash);
+
 }

@@ -7,7 +7,9 @@ import java.time.LocalDateTime;
 import java.util.UUID;
 
 @Entity
-@Table(name = "document_metadata")
+@Table(name = "document_metadata", uniqueConstraints = {
+        @UniqueConstraint(name = "uk_document_metadata_user_content_hash", columnNames = {"user_id", "content_hash"})
+})
 @Getter
 @Setter
 @AllArgsConstructor
@@ -24,6 +26,8 @@ public class DocumentMetadata {
 
     @Column(nullable = false)
     private String contentType;
+    @Column(name = "content_hash", length = 64)
+    private String contentHash;
     private Long fileSize;
     private Integer totalPages;
     private Integer totalChunks;

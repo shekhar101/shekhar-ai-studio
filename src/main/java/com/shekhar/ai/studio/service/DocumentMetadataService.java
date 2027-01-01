@@ -5,6 +5,7 @@ import com.shekhar.ai.studio.dto.DocumentResponseDto;
 import com.shekhar.ai.studio.entity.DocumentMetadata;
 import com.shekhar.ai.studio.entity.DocumentStatus;
 import com.shekhar.ai.studio.entity.User;
+import com.shekhar.ai.studio.exception.DuplicateDocumentException;
 import com.shekhar.ai.studio.exception.DocumentProcessingException;
 import com.shekhar.ai.studio.exception.ResourceNotFoundException;
 import com.shekhar.ai.studio.repository.DocumentMetadataRepo;
@@ -16,10 +17,15 @@ import org.slf4j.LoggerFactory;
 import org.springframework.ai.document.Document;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.UUID;
 
@@ -27,7 +33,7 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class DocumentMetadataService {
 
-
+    private static final String CONTENT_HASH_UNIQUE_CONSTRAINT = "uk_document_metadata_user_content_hash";
     private static final Logger log = LoggerFactory.getLogger(DocumentMetadataService.class);
 
     private final DocumentMetadataRepo documentMetadataRepo;
@@ -43,6 +49,11 @@ public class DocumentMetadataService {
 
         String fileName = file.getOriginalFilename() != null ? file.getOriginalFilename() : "document";
         String contentType = file.getContentType() != null ? file.getContentType() : "application/octat-stream";
+        String contentHash = calculateContentHash(file);
+
+        if (documentMetadataRepo.existsByUser_IdAndContentHash(user.getId(), contentHash)) {
+            throw new DuplicateDocumentException("This document has already been uploaded.");
+        }
 
         //document meta data create
         //storing the user detail with document metadata
@@ -50,6 +61,7 @@ public class DocumentMetadataService {
                 .builder()
                 .filename(fileName)
                 .contentType(contentType)
+                .contentHash(contentHash)
                 .status(DocumentStatus.UPLOADING)
                 .fileSize(file.getSize())
                 .createdAt(LocalDateTime.now())
@@ -57,7 +69,14 @@ public class DocumentMetadataService {
                 .build();
 
 
-        documentMetadata = documentMetadataRepo.save(documentMetadata);
+        try {
+            documentMetadata = documentMetadataRepo.saveAndFlush(documentMetadata);
+        } catch (DataIntegrityViolationException e) {
+            if (isDuplicateContentConstraint(e)) {
+                throw new DuplicateDocumentException("This document has already been uploaded.");
+            }
+            throw e;
+        }
         List<Document> parsedDocs = null;
         int chunksCreated = 0;
 
@@ -91,6 +110,26 @@ public class DocumentMetadataService {
                 .build();
 
 
+    }
+
+    private String calculateContentHash(MultipartFile file) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(file.getBytes()));
+        } catch (IOException e) {
+            throw new DocumentProcessingException("Could not read uploaded file for duplicate check.", e);
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 is not available.", e);
+        }
+    }
+
+    private boolean isDuplicateContentConstraint(Throwable error) {
+        for (Throwable cause = error; cause != null; cause = cause.getCause()) {
+            if (cause instanceof org.hibernate.exception.ConstraintViolationException violation
+                    && CONTENT_HASH_UNIQUE_CONSTRAINT.equals(violation.getConstraintName())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public List<DocumentResponseDto> uploadMultipleDocuments(List<MultipartFile> files, User user) {

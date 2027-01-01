@@ -44,6 +44,18 @@ public class GlobalExceptionHandler {
         );
     }
 
+    @ExceptionHandler(DuplicateDocumentException.class)
+    public ResponseEntity<ApiResponse<Object>> handleDuplicateDocument(DuplicateDocumentException ex) {
+        logger.warn("Duplicate document upload rejected: {}", ex.getMessage());
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(ApiResponse.builder()
+                        .success(false)
+                        .message(ex.getMessage())
+                        .data(null)
+                        .timestamp(LocalDateTime.now())
+                        .build());
+    }
+
     @ExceptionHandler(WebSearchException.class)
     public ResponseEntity<ApiResponse<Object>> handleWebSearchError(WebSearchException ex) {
         logger.error("Web search error: {}", ex.getMessage(), ex);
