@@ -48,59 +48,6 @@ public class RagService {
     private final GuestWorkspaceService guestWorkspaceService;
 
 
-    //to ask any thing related to document
-    public ChatResponseDto askQuestion(ChatRequestDto request, User user, String guestSessionId) {
-
-        long startTime = System.currentTimeMillis();
-
-
-        String conversationId = request.getConversationId() != null ? request.getConversationId() : UUID.randomUUID().toString();
-
-        ensureConversationExists(conversationId, user, request.getQuestion(), guestSessionId);
-
-        log.info("Processing query: '{}', scoped documentId: {}", request.getQuestion(), request.getDocumentId());
-
-
-        List<Document> similarDocuments = this.retrieveRelevantDocuments(
-                request.getQuestion(),
-                request.getDocumentId(),
-                request.getTopK(),
-                request.getMinSimilarity(),
-                user,
-                guestSessionId
-        );
-
-
-        List<CitationDto> citationDtos = similarDocuments.stream().map(this::mapToCitation).toList();
-
-        String contextText = buildContextString(similarDocuments);
-
-//        String prompt = buildPrompt(request.getQuestion(), contextText);
-
-        //you have to use conversationId to remember the conversation
-        //ChatMemory
-        //ChatMemoryRepository
-        String answer = this.chatClient
-                .prompt()
-                .system(s -> s.param("doc_context", contextText)
-                        .param("current_date", currentDate(request.getTimeZone())))
-                .user(request.getQuestion())
-                .options(chatOptions())
-                .advisors(a -> a.param(ChatMemory.CONVERSATION_ID,
-                        memoryConversationId(user, guestSessionId, conversationId)))
-                .call().content();
-        long responseTime = System.currentTimeMillis() - startTime;
-        log.info("Completed Q&A in {} ms with {} citations", responseTime, citationDtos.size());
-        return ChatResponseDto.builder()
-                .answer(answer)
-                .conversationId(conversationId)
-                .citations(citationDtos)
-                .responseTimeMs(responseTime)
-                .build();
-
-
-    }
-
     private void ensureConversationExists(
             String conversationId,
             User user,
@@ -117,11 +64,12 @@ public class RagService {
             return;
         }
 
-        if (conversationRepository.findByIdAndUser(conversationId, user).isPresent()) {
+        var existingConversation = conversationRepository.findById(conversationId);
+        if (existingConversation.isPresent()) {
+            if (!existingConversation.get().getUser().getId().equals(user.getId())) {
+                throw new ResourceNotFoundException("Conversation not found");
+            }
             return;
-        }
-        if (conversationRepository.existsByIdAndUserNot(conversationId, user)) {
-            throw new ResourceNotFoundException("Conversation not found");
         }
 
         String title = question.length() > 50 ? question.substring(0, 47) + "....." : question;
@@ -143,7 +91,7 @@ public class RagService {
     }
 
     // this streams
-    public Flux<ServerSentEvent<String>> streamQuestionAnswer(
+    public Flux<ServerSentEvent<Object>> streamQuestionAnswer(
             ChatRequestDto requestDto,
             User user,
             String guestSessionId
@@ -161,9 +109,13 @@ public class RagService {
                 user,
                 guestSessionId
         );
+        List<CitationDto> citations = relevantDocuments.stream().map(this::mapToCitation).toList();
         String contextText = buildContextString(relevantDocuments);
 //        String userPrompt = buildPrompt(requestDto.getQuestion(), contextText);
-        return chatClient.prompt()
+        Flux<ServerSentEvent<Object>> citationEvent = Flux.just(
+                ServerSentEvent.builder((Object) citations).event("citations").build()
+        );
+        Flux<ServerSentEvent<Object>> answerStream = chatClient.prompt()
                 .system(s -> s.param("doc_context", contextText)
                         .param("current_date", currentDate(requestDto.getTimeZone())))
                 .user(requestDto.getQuestion())
@@ -172,17 +124,18 @@ public class RagService {
                         memoryConversationId(user, guestSessionId, conversationId)))
                 .stream()
                 .content()
-                .map(token -> ServerSentEvent.builder(token).build())
+                .map(token -> ServerSentEvent.builder((Object) token).build());
+        return citationEvent.concatWith(answerStream)
                 .concatWith(Flux.defer(() -> {
-                    return Flux.just(ServerSentEvent.builder("[DONE]").build());
+                    return Flux.just(ServerSentEvent.builder((Object) "[DONE]").build());
                 }))
                 .onErrorResume(error -> {
                     log.error("Answer stream failed for conversation '{}'", conversationId, error);
                     return Flux.just(
-                            ServerSentEvent.builder("Answer stream failed. Check backend logs.")
+                            ServerSentEvent.builder((Object) "Answer stream failed. Check backend logs.")
                                     .event("error")
                                     .build(),
-                            ServerSentEvent.builder("[DONE]").build()
+                            ServerSentEvent.builder((Object) "[DONE]").build()
                     );
                 });
 

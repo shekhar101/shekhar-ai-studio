@@ -3,7 +3,6 @@ import type {
   ApiResponse,
   AdminWorkspaceActivityDto,
   ChatRequestDto,
-  ChatResponseDto,
   DocumentMetadataDto,
   DocumentResponseDto,
   SearchRequestDto,
@@ -107,11 +106,6 @@ export const documentApi = {
 
 // Chat APIs
 export const chatApi = {
-  query: async (request: ChatRequestDto): Promise<ApiResponse<ChatResponseDto>> => {
-    const { data } = await api.post<ApiResponse<ChatResponseDto>>('/chat/query', request);
-    return data;
-  },
-
   searchSimilarity: async (request: SearchRequestDto): Promise<ApiResponse<SearchResultDto>> => {
     const { data } = await api.post<ApiResponse<SearchResultDto>>('/chat/search/similarity', request);
     return data;

@@ -1,6 +1,7 @@
 package com.shekhar.ai.studio.service;
 
 import com.shekhar.ai.studio.dto.ChatRequestDto;
+import com.shekhar.ai.studio.entity.Conversation;
 import com.shekhar.ai.studio.entity.User;
 import com.shekhar.ai.studio.exception.ResourceNotFoundException;
 import com.shekhar.ai.studio.repository.ConversationRepository;
@@ -22,14 +23,18 @@ class RagServiceTest {
                 .conversationId("another-users-conversation")
                 .question("Question")
                 .build();
+        Conversation conversation = Conversation.builder()
+                .id(request.getConversationId())
+                .user(User.builder().id(7L).build())
+                .build();
 
-        when(repository.findByIdAndUser(request.getConversationId(), user)).thenReturn(Optional.empty());
-        when(repository.existsByIdAndUserNot(request.getConversationId(), user)).thenReturn(true);
+        when(repository.findById(request.getConversationId())).thenReturn(Optional.of(conversation));
 
-        assertThrows(ResourceNotFoundException.class, () -> service.askQuestion(request, user, null));
+        assertThrows(ResourceNotFoundException.class, () -> service.streamQuestionAnswer(request, user, null));
 
-        verify(repository).findByIdAndUser(request.getConversationId(), user);
-        verify(repository).existsByIdAndUserNot(request.getConversationId(), user);
+        verify(repository).findById(request.getConversationId());
+        verify(repository, never()).findByIdAndUser(anyString(), any());
+        verify(repository, never()).existsByIdAndUserNot(anyString(), any());
         verify(repository, never()).save(any());
     }
 }

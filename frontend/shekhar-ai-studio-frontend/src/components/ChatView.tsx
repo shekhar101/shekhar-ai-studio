@@ -1,5 +1,4 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
-import axios from 'axios';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import Prism from 'prismjs';
@@ -16,8 +15,8 @@ import 'prismjs/components/prism-yaml';
 import 'prismjs/components/prism-css';
 import 'prismjs/components/prism-markdown';
 import {
-  Send, User, Loader2, ChevronDown, ChevronUp, FileText,
-  Zap, Sparkles, RotateCcw, Square, Copy, Check, Radio, RadioOff,
+  Send, User, ChevronDown, ChevronUp, FileText,
+  Zap, Sparkles, RotateCcw, Square, Copy, Check,
   Globe, Upload, MessageSquare, MessageSquarePlus, Search, Layers,
 } from 'lucide-react';
 import AiIcon from './AiIcon';
@@ -409,22 +408,6 @@ const MessageBubble: React.FC<{ message: ConversationMessage }> = ({ message }) 
   );
 };
 
-/* ─── Typing indicator ───────────────────────────────────────────── */
-const TypingIndicator = () => (
-  <div className="flex gap-3 animate-fade-in">
-    <div className="w-8 h-8 flex-shrink-0 rounded-full bg-gradient-to-br from-blue-500 to-blue-600 flex items-center justify-center">
-      <AiIcon className="w-5 h-5 text-white" />
-    </div>
-    <div className="bg-[#1e293b] border border-[#334155] rounded-2xl rounded-tl-sm px-4 py-3">
-      <div className="flex items-center gap-1 h-4">
-        <div className="typing-dot" />
-        <div className="typing-dot" />
-        <div className="typing-dot" />
-      </div>
-    </div>
-  </div>
-);
-
 /* ─── Main ChatView ──────────────────────────────────────────────── */
 interface ChatViewProps {
   onUploadClick: () => void;
@@ -436,8 +419,6 @@ const ChatView: React.FC<ChatViewProps> = ({ onUploadClick }) => {
     activeConversationId,
     chatResetKey,
     messages: allMessages,
-    streamingMode,
-    setStreamingMode,
     appendMessage,
     updateLastMessageContent,
     updateMessageMetadata,
@@ -447,7 +428,6 @@ const ChatView: React.FC<ChatViewProps> = ({ onUploadClick }) => {
   const messages = allMessages[activeConversationId] || [];
 
   const [input, setInput] = useState('');
-  const [isLoading, setIsLoading] = useState(false);
   const [isStreaming, setIsStreaming] = useState(false);
   const [showTemplates, setShowTemplates] = useState(true);
 
@@ -476,7 +456,7 @@ const ChatView: React.FC<ChatViewProps> = ({ onUploadClick }) => {
     if (shouldAutoScrollRef.current) {
       bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
     }
-  }, [messages.length, isLoading, isStreaming]);
+  }, [messages.length, isStreaming]);
 
   /* ── Stream handler ── */
   const sendStreaming = useCallback(async (question: string, convId: string) => {
@@ -496,13 +476,6 @@ const ChatView: React.FC<ChatViewProps> = ({ onUploadClick }) => {
 
     const controller = new AbortController();
     abortRef.current = controller;
-
-    // Fetch citations in parallel so it doesn't block UI after streaming ends
-    const citationPromise = chatApi.searchSimilarity({
-      query: question,
-      documentId: selectedDocumentId ?? undefined,
-      topK: 5,
-    }).catch(() => null);
 
     try {
       const response = await chatApi.stream(
@@ -532,6 +505,7 @@ const ChatView: React.FC<ChatViewProps> = ({ onUploadClick }) => {
       const decoder = new TextDecoder();
       let buffer = '';
       let accumulated = '';
+      let citations: CitationDto[] = [];
       let streamEnded = false;
       let lastRenderTime = 0;
       const THROTTLE_MS = 35; // 35ms buffer to avoid excessive React renders on individual tokens
@@ -540,6 +514,18 @@ const ChatView: React.FC<ChatViewProps> = ({ onUploadClick }) => {
         updateLastMessageContent(convId, assistantMsgId, accumulated, streaming);
         if (shouldAutoScrollRef.current) {
           bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+        }
+      };
+
+      const processEvent = (eventName: string, eventData: string) => {
+        if (eventData.trim() === '[DONE]') {
+          streamEnded = true;
+        } else if (eventName === 'error') {
+          throw new Error(eventData);
+        } else if (eventName === 'citations') {
+          citations = JSON.parse(eventData) as CitationDto[];
+        } else {
+          accumulated += eventData;
         }
       };
 
@@ -578,14 +564,8 @@ const ChatView: React.FC<ChatViewProps> = ({ onUploadClick }) => {
 
             if (dataLines.length > 0) {
               const eventData = dataLines.join('\n');
-              if (eventData.trim() === '[DONE]') {
-                streamEnded = true;
-                break;
-              }
-              if (eventName === 'error') {
-                throw new Error(eventData);
-              }
-              accumulated += eventData;
+              processEvent(eventName, eventData);
+              if (streamEnded) break;
             }
           }
         } else {
@@ -608,17 +588,18 @@ const ChatView: React.FC<ChatViewProps> = ({ onUploadClick }) => {
       if (!streamEnded && isEventStream && buffer.trim()) {
         const lines = buffer.split(/\r?\n/);
         const dataLines: string[] = [];
+        let eventName = 'message';
         for (const line of lines) {
+          if (line.startsWith('event:')) {
+            eventName = line.slice(6).trim();
+          }
           if (line.startsWith('data:')) {
             const data = line.slice(5);
             dataLines.push(data);
           }
         }
         if (dataLines.length > 0) {
-          const eventData = dataLines.join('\n');
-          if (eventData.trim() !== '[DONE]') {
-            accumulated += eventData;
-          }
+          processEvent(eventName, dataLines.join('\n'));
         }
       }
 
@@ -638,9 +619,6 @@ const ChatView: React.FC<ChatViewProps> = ({ onUploadClick }) => {
         bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
       }
 
-      // Attach citations once similarity search finishes in background
-      const simRes = await citationPromise;
-      const citations = simRes?.data?.matches || [];
       if (citations.length) {
         await updateMessageMetadata(convId, assistantMsgId, {
           citations,
@@ -668,45 +646,9 @@ const ChatView: React.FC<ChatViewProps> = ({ onUploadClick }) => {
     }
   }, [selectedDocumentId, appendMessage, updateLastMessageContent, updateMessageMetadata]);
 
-  /* ── Normal query handler ── */
-  const sendNormal = useCallback(async (question: string, convId: string) => {
-    setIsLoading(true);
-    try {
-      const res = await chatApi.query({
-        question,
-        documentId: selectedDocumentId ?? undefined,
-        topK: 5,
-        conversationId: convId,
-        timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-      });
-
-      await appendMessage(convId, {
-        id: crypto.randomUUID(),
-        messageType: 'ASSISTANT',
-        content: res.data.answer,
-        citations: res.data.citations || [],
-        responseTimeMs: res.data.responseTimeMs,
-        createdAt: new Date().toISOString(),
-      });
-    } catch (err: unknown) {
-      const msg = axios.isAxiosError(err) && typeof err.response?.data?.message === 'string'
-        ? err.response.data.message
-        : err instanceof Error ? err.message : 'Something went wrong';
-      toast.error(msg);
-      await appendMessage(convId, {
-        id: crypto.randomUUID(),
-        messageType: 'ASSISTANT',
-        content: `❌ ${msg}`,
-        createdAt: new Date().toISOString(),
-      });
-    } finally {
-      setIsLoading(false);
-    }
-  }, [selectedDocumentId, appendMessage]);
-
   /* ── Send dispatcher ── */
   const sendMessage = useCallback(async (question: string) => {
-    if (!question.trim() || isLoading || isStreaming) return;
+    if (!question.trim() || isStreaming) return;
     setShowTemplates(false);
 
     const convId = activeConversationId || crypto.randomUUID();
@@ -721,14 +663,9 @@ const ChatView: React.FC<ChatViewProps> = ({ onUploadClick }) => {
     if (inputRef.current) { inputRef.current.style.height = 'auto'; }
 
     await appendMessage(convId, userMsg);
-
-    if (streamingMode) {
-      await sendStreaming(question.trim(), convId);
-    } else {
-      await sendNormal(question.trim(), convId);
-    }
+    await sendStreaming(question.trim(), convId);
     inputRef.current?.focus();
-  }, [isLoading, isStreaming, activeConversationId, streamingMode, appendMessage, sendStreaming, sendNormal]);
+  }, [isStreaming, activeConversationId, appendMessage, sendStreaming]);
 
   const stopStream = () => {
     abortRef.current?.abort();
@@ -740,7 +677,7 @@ const ChatView: React.FC<ChatViewProps> = ({ onUploadClick }) => {
     abortRef.current?.abort();
   };
 
-  const isBusy = isLoading || isStreaming;
+  const isBusy = isStreaming;
   const charCount = input.length;
 
   return (
@@ -754,24 +691,6 @@ const ChatView: React.FC<ChatViewProps> = ({ onUploadClick }) => {
         >
           <MessageSquarePlus className="w-4 h-4" />
         </button>
-        <div className="flex items-center rounded-lg border border-slate-700/80 bg-slate-900/70 p-0.5">
-          <button
-            onClick={() => setStreamingMode(!streamingMode)}
-            aria-label={streamingMode ? 'Disable streaming' : 'Enable streaming'}
-            title={streamingMode ? 'Disable streaming' : 'Enable streaming'}
-            className={clsx(
-              'flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-md border transition-all cursor-pointer',
-              streamingMode
-                ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-400'
-                : 'border-transparent text-slate-400 hover:text-white'
-            )}
-          >
-            {streamingMode
-              ? <Radio className="w-3.5 h-3.5" strokeWidth={2.25} />
-              : <RadioOff className="w-3.5 h-3.5" strokeWidth={2} />}
-            <span>Stream</span>
-          </button>
-        </div>
       </div>
 
       {/* ── Messages area ── */}
@@ -809,9 +728,6 @@ const ChatView: React.FC<ChatViewProps> = ({ onUploadClick }) => {
         {messages.map((msg) => (
           <MessageBubble key={msg.id} message={msg} />
         ))}
-
-        {/* Typing indicator (non-streaming mode) */}
-        {isLoading && !isStreaming && <TypingIndicator />}
 
         <div ref={bottomRef} />
       </div>
@@ -881,7 +797,7 @@ const ChatView: React.FC<ChatViewProps> = ({ onUploadClick }) => {
               disabled={!input.trim() || isBusy}
               className="flex-shrink-0 p-2 bg-blue-600 hover:bg-blue-500 disabled:opacity-40 disabled:cursor-not-allowed text-white rounded-xl transition-all shadow-sm shadow-blue-500/25 cursor-pointer"
             >
-              {isLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+              <Send className="w-4 h-4" />
             </button>
           )}
         </div>

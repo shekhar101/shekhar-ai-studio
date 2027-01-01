@@ -1,7 +1,6 @@
 import { create } from 'zustand';
 import type { Conversation, ConversationMessage } from '../types';
 import { conversationApi } from '../services/conversationApi';
-import { useAuthStore } from './authStore';
 import toast from 'react-hot-toast';
 
 interface ConversationState {
@@ -9,10 +8,8 @@ interface ConversationState {
   activeConversationId: string;
   chatResetKey: number;
   messages: Record<string, ConversationMessage[]>;
-  streamingMode: boolean;
   isLoadingChats: boolean;
 
-  setStreamingMode: (mode: boolean) => void;
   loadChats: () => Promise<void>;
   selectChat: (id: string) => Promise<void>;
   newChat: () => void;
@@ -33,9 +30,6 @@ interface ConversationState {
   reset: () => void;
 }
 
-const getUserId = () => useAuthStore.getState().user?.id || 'anonymous';
-const getPrefKey = (userId: string) => `shekhar-ai-studio:${userId}:streamingMode`;
-
 const initialConversationId = crypto.randomUUID();
 
 export const useConversationStore = create<ConversationState>((set, get) => ({
@@ -43,24 +37,11 @@ export const useConversationStore = create<ConversationState>((set, get) => ({
   activeConversationId: initialConversationId,
   chatResetKey: 0,
   messages: {},
-  streamingMode: true,
   isLoadingChats: false,
 
-  setStreamingMode: (mode: boolean) => {
-    const userId = getUserId();
-    localStorage.setItem(getPrefKey(userId), JSON.stringify(mode));
-    set({ streamingMode: mode });
-  },
   loadChats: async () => {
-    const userId = getUserId();
     set({ isLoadingChats: true });
     try {
-      // Load streaming preference
-      const savedMode = localStorage.getItem(getPrefKey(userId));
-      if (savedMode !== null) {
-        set({ streamingMode: JSON.parse(savedMode) });
-      }
-
       const chats = await conversationApi.list();
       set({ conversations: chats });
 

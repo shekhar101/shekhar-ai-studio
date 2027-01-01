@@ -91,13 +91,6 @@ export interface ChatRequestDto {
   timeZone?: string;
 }
 
-export interface ChatResponseDto {
-  answer: string;
-  conversationId: string;
-  citations: CitationDto[];
-  responseTimeMs: number;
-}
-
 export interface SearchRequestDto {
   query: string;
   documentId?: string;
