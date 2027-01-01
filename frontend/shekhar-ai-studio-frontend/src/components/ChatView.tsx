@@ -17,7 +17,7 @@ import 'prismjs/components/prism-markdown';
 import {
   Send, User, ChevronDown, ChevronUp, FileText,
   Zap, Sparkles, RotateCcw, Square, Copy, Check,
-  Globe, Upload, MessageSquare, MessageSquarePlus, Search, Layers,
+  Globe, Upload, MessageSquare, Search, Layers,
 } from 'lucide-react';
 import AiIcon from './AiIcon';
 import { chatApi } from '../services/api';
@@ -671,28 +671,11 @@ const ChatView: React.FC<ChatViewProps> = ({ onUploadClick }) => {
     abortRef.current?.abort();
   };
 
-  const handleNewChat = () => {
-    newChat();
-    setShowTemplates(true);
-    abortRef.current?.abort();
-  };
-
   const isBusy = isStreaming;
   const charCount = input.length;
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-[#0f172a]">
-      <div className="flex items-center justify-end gap-2 px-3 sm:px-6 py-2 border-b border-slate-800/60 flex-shrink-0">
-        <button
-          onClick={handleNewChat}
-          aria-label="Start a new chat"
-          title="New chat"
-          className="flex items-center justify-center w-8 h-8 rounded-lg border border-slate-700/80 bg-slate-900/70 text-slate-400 hover:text-white hover:bg-slate-800/80 transition-all cursor-pointer active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
-        >
-          <MessageSquarePlus className="w-4 h-4" />
-        </button>
-      </div>
-
       {/* ── Messages area ── */}
       <div ref={chatContainerRef} onScroll={handleScroll} className="min-h-0 flex-1 overflow-y-auto px-3 sm:px-6 py-4 sm:py-6 space-y-5">
         {/* Welcome screen */}

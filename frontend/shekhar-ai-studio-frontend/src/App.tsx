@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
-import { FileText, MessageSquare } from 'lucide-react';
+import { FilePlus2, MessageSquarePlus, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { useDocumentStore } from './store/documentStore';
 import { useConversationStore } from './store/conversationStore';
 import { useAuthStore } from './store/authStore';
@@ -25,6 +25,7 @@ const Dashboard: React.FC = () => {
     isLoadingDocuments,
     fetchDocuments,
     setActiveTab,
+    isSidebarOpen,
     setIsSidebarOpen,
     setSidebarTab,
   } = useDocumentStore();
@@ -32,6 +33,7 @@ const Dashboard: React.FC = () => {
     conversations,
     isLoadingChats,
     loadChats,
+    newChat,
   } = useConversationStore();
   const token = useAuthStore((state) => state.token);
   const user = useAuthStore((state) => state.user);
@@ -62,26 +64,44 @@ const Dashboard: React.FC = () => {
           aria-label="Workspace overview"
           className="grid flex-shrink-0 grid-cols-2 gap-2 border-b border-slate-800/80 bg-slate-950/35 px-3 py-2 sm:gap-3 sm:px-6"
         >
-          <button
-            type="button"
-            onClick={() => {
-              setActiveTab('chat');
-              setSidebarTab('chats');
-              setIsSidebarOpen(true);
-            }}
-            aria-label="Open active chats sidebar"
-            className="flex items-center gap-3 rounded-xl border border-slate-800 bg-slate-900/70 px-3 py-2 text-left transition-colors hover:border-blue-500/50 hover:bg-slate-900 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
-          >
-            <span className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg bg-blue-500/15 text-blue-400">
-              <MessageSquare className="h-4 w-4" />
-            </span>
-            <div className="min-w-0">
-              <p className="truncate text-[10px] font-semibold uppercase tracking-wider text-slate-500">Active chats</p>
-              <p className="text-sm font-bold text-white" aria-live="polite">
-                {isLoadingChats ? '—' : conversations.length}
-              </p>
-            </div>
-          </button>
+          <div className="flex min-w-0 items-stretch gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab('chat');
+                setSidebarTab('chats');
+                setIsSidebarOpen(!isSidebarOpen);
+              }}
+              aria-label={isSidebarOpen ? 'Close chats sidebar' : 'Open chats sidebar'}
+              title={isSidebarOpen ? 'Close chats sidebar' : 'Open chats sidebar'}
+              className="flex w-10 flex-shrink-0 items-center justify-center rounded-xl border border-slate-800 bg-slate-900/70 text-slate-400 transition-colors hover:border-blue-500/50 hover:bg-slate-900 hover:text-blue-400 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+            >
+              {isSidebarOpen
+                ? <PanelLeftClose className="h-4 w-4" />
+                : <PanelLeftOpen className="h-4 w-4" />}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab('chat');
+                setSidebarTab('chats');
+                setIsSidebarOpen(true);
+                newChat();
+              }}
+              aria-label="Start a new chat"
+              className="flex min-w-0 flex-1 items-center gap-3 rounded-xl border border-slate-800 bg-slate-900/70 px-3 py-2 text-left transition-colors hover:border-blue-500/50 hover:bg-slate-900 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+            >
+              <span className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg bg-blue-500/15 text-blue-400">
+                <MessageSquarePlus className="h-4 w-4" />
+              </span>
+              <div className="min-w-0">
+                <p className="truncate text-[10px] font-semibold uppercase tracking-wider text-slate-500">Active chats</p>
+                <p className="text-sm font-bold text-white" aria-live="polite">
+                  {isLoadingChats ? '—' : conversations.length}
+                </p>
+              </div>
+            </button>
+          </div>
 
           <button
             type="button"
@@ -89,12 +109,13 @@ const Dashboard: React.FC = () => {
               setActiveTab('chat');
               setSidebarTab('documents');
               setIsSidebarOpen(true);
+              setIsUploadOpen(true);
             }}
-            aria-label="Open documents sidebar"
+            aria-label="Upload a new document"
             className="flex items-center gap-3 rounded-xl border border-slate-800 bg-slate-900/70 px-3 py-2 text-left transition-colors hover:border-emerald-500/50 hover:bg-slate-900 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
           >
             <span className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-400">
-              <FileText className="h-4 w-4" />
+              <FilePlus2 className="h-4 w-4" />
             </span>
             <div className="min-w-0">
               <p className="truncate text-[10px] font-semibold uppercase tracking-wider text-slate-500">Documents</p>
