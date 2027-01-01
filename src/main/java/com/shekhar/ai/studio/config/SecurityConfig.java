@@ -18,6 +18,8 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.beans.factory.annotation.Value;
 
+import jakarta.servlet.DispatcherType;
+
 @Configuration
 @RequiredArgsConstructor
 @EnableMethodSecurity(prePostEnabled = true)
@@ -42,6 +44,7 @@ public class SecurityConfig {
                 .sessionManagement(session ->
                         session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> {
+                    auth.dispatcherTypeMatchers(DispatcherType.ASYNC, DispatcherType.ERROR).permitAll();
                     if (authEnabled) {
                         auth.requestMatchers("/api/v1/auth/**").permitAll();
                     } else {
@@ -64,11 +67,31 @@ public class SecurityConfig {
                 .addFilterAfter(authenticationFilter, UsernamePasswordAuthenticationFilter.class)
                 .addFilterAfter(guestAuthenticationFilter, JwtAuthenticationFilter.class)
                 .exceptionHandling(exception ->
-                        exception.authenticationEntryPoint((request, response, authException) ->
-                        {
-                            System.out.println("Unauthorized");
-                            response.sendError(HttpStatus.UNAUTHORIZED.value(), "Unauthorized");
-                        }))
+                        exception
+                                .authenticationEntryPoint((request, response, authException) -> {
+                                    if (response.isCommitted()) {
+                                        return;
+                                    }
+                                    response.resetBuffer();
+                                    response.setStatus(HttpStatus.UNAUTHORIZED.value());
+                                    response.setContentType("application/json");
+                                    response.setCharacterEncoding("UTF-8");
+                                    response.getWriter().write(
+                                            "{\"success\":false,\"message\":\"Unauthorized\",\"data\":null}"
+                                    );
+                                })
+                                .accessDeniedHandler((request, response, accessDeniedException) -> {
+                                    if (response.isCommitted()) {
+                                        return;
+                                    }
+                                    response.resetBuffer();
+                                    response.setStatus(HttpStatus.FORBIDDEN.value());
+                                    response.setContentType("application/json");
+                                    response.setCharacterEncoding("UTF-8");
+                                    response.getWriter().write(
+                                            "{\"success\":false,\"message\":\"Forbidden\",\"data\":null}"
+                                    );
+                                }))
         ;
 
         return httpSecurity.build();
