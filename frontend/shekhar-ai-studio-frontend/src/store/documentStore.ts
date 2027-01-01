@@ -9,10 +9,12 @@ interface DocumentState {
   isLoadingDocuments: boolean;
   activeTab: 'chat' | 'search' | 'chunks' | 'metrics';
   isSidebarOpen: boolean;
+  sidebarTab: 'documents' | 'chats';
 
   setSelectedDocumentId: (id: string | null) => void;
   setActiveTab: (tab: 'chat' | 'search' | 'chunks' | 'metrics') => void;
   setIsSidebarOpen: (v: boolean) => void;
+  setSidebarTab: (tab: 'documents' | 'chats') => void;
   fetchDocuments: () => Promise<void>;
   deleteDocument: (id: string) => Promise<void>;
   reset: () => void;
@@ -24,6 +26,7 @@ const initialState = {
   isLoadingDocuments: false,
   activeTab: 'chat' as const,
   isSidebarOpen: true,
+  sidebarTab: 'documents' as const,
 };
 
 export const useDocumentStore = create<DocumentState>((set) => ({
@@ -32,6 +35,7 @@ export const useDocumentStore = create<DocumentState>((set) => ({
   setSelectedDocumentId: (id: string | null) => set({ selectedDocumentId: id }),
   setActiveTab: (tab: 'chat' | 'search' | 'chunks') => set({ activeTab: tab }),
   setIsSidebarOpen: (v: boolean) => set({ isSidebarOpen: v }),
+  setSidebarTab: (tab: 'documents' | 'chats') => set({ sidebarTab: tab }),
 
   fetchDocuments: async () => {
     set({ isLoadingDocuments: true });

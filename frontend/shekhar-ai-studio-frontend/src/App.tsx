@@ -24,7 +24,9 @@ const Dashboard: React.FC = () => {
     documents,
     isLoadingDocuments,
     fetchDocuments,
+    setActiveTab,
     setIsSidebarOpen,
+    setSidebarTab,
   } = useDocumentStore();
   const {
     conversations,
@@ -60,7 +62,16 @@ const Dashboard: React.FC = () => {
           aria-label="Workspace overview"
           className="grid flex-shrink-0 grid-cols-2 gap-2 border-b border-slate-800/80 bg-slate-950/35 px-3 py-2 sm:gap-3 sm:px-6"
         >
-          <div className="flex items-center gap-3 rounded-xl border border-slate-800 bg-slate-900/70 px-3 py-2">
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab('chat');
+              setSidebarTab('chats');
+              setIsSidebarOpen(true);
+            }}
+            aria-label="Open active chats sidebar"
+            className="flex items-center gap-3 rounded-xl border border-slate-800 bg-slate-900/70 px-3 py-2 text-left transition-colors hover:border-blue-500/50 hover:bg-slate-900 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+          >
             <span className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg bg-blue-500/15 text-blue-400">
               <MessageSquare className="h-4 w-4" />
             </span>
@@ -70,9 +81,18 @@ const Dashboard: React.FC = () => {
                 {isLoadingChats ? '—' : conversations.length}
               </p>
             </div>
-          </div>
+          </button>
 
-          <div className="flex items-center gap-3 rounded-xl border border-slate-800 bg-slate-900/70 px-3 py-2">
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab('chat');
+              setSidebarTab('documents');
+              setIsSidebarOpen(true);
+            }}
+            aria-label="Open documents sidebar"
+            className="flex items-center gap-3 rounded-xl border border-slate-800 bg-slate-900/70 px-3 py-2 text-left transition-colors hover:border-emerald-500/50 hover:bg-slate-900 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+          >
             <span className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-400">
               <FileText className="h-4 w-4" />
             </span>
@@ -82,7 +102,7 @@ const Dashboard: React.FC = () => {
                 {isLoadingDocuments ? '—' : documents.length}
               </p>
             </div>
-          </div>
+          </button>
         </section>
 
         <div className="flex min-h-0 flex-1 overflow-hidden">

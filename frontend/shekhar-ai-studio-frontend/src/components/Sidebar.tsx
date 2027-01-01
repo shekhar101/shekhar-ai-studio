@@ -206,10 +206,11 @@ export const Sidebar: React.FC<SidebarProps> = ({ onUploadClick }) => {
     setSelectedDocumentId,
     isSidebarOpen,
     setIsSidebarOpen,
+    sidebarTab,
+    setSidebarTab,
   } = useDocumentStore();
 
   const { conversations, loadChats } = useConversationStore();
-  const [sidebarTab, setSidebarTab] = useState<'documents' | 'chats'>('documents');
 
   const handleRefresh = () => {
     if (sidebarTab === 'documents') {
