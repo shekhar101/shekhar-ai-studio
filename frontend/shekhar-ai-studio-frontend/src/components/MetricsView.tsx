@@ -64,8 +64,8 @@ const MetricsView: React.FC = () => {
       const sample = toSnapshotSample(response.data);
       setHistory((previous) => [...previous, sample].slice(-24));
     } catch (requestError) {
-      console.error('Failed to fetch Spring Boot metrics', requestError);
-      setError('Could not load metrics from Spring Boot. Check that the backend is running and try again.');
+      console.error('Failed to fetch AI metrics', requestError);
+      setError('Could not load AI metrics. Check that the backend is running and try again.');
     } finally {
       setIsLoading(false);
     }
@@ -115,24 +115,13 @@ const MetricsView: React.FC = () => {
   return (
     <div className="h-full overflow-y-auto bg-[#0b1120]">
       <div className="mx-auto max-w-[1440px] space-y-5 p-4 sm:p-6 lg:p-8">
-        <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-          <div>
-            <div className="mb-2 flex items-center gap-2 text-xs font-medium text-blue-300">
-              <span className="flex h-6 w-6 items-center justify-center rounded-lg border border-blue-400/20 bg-blue-400/10">
-                <Activity className="h-3.5 w-3.5" />
-              </span>
-              SPRING BOOT ACTUATOR
-            </div>
-            <h2 className="text-2xl font-semibold tracking-tight text-white sm:text-3xl">AI metrics</h2>
-            <p className="mt-1.5 max-w-xl text-sm text-slate-400">
-              Live metrics reported by this Spring Boot application.
-            </p>
-          </div>
+        <header className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+          <span className={`inline-flex w-fit items-center gap-2 rounded-lg border px-3 py-2 text-xs font-medium ${error ? 'border-red-400/20 bg-red-400/[0.07] text-red-200' : 'border-emerald-400/20 bg-emerald-400/[0.07] text-emerald-200'}`}>
+            <span className={`h-1.5 w-1.5 rounded-full ${error ? 'bg-red-400' : 'bg-emerald-400'}`} />
+            <Activity className="h-3.5 w-3.5" />
+            {error ? 'Backend unavailable' : 'Live AI metrics'}
+          </span>
           <div className="flex flex-wrap items-center gap-2">
-            <span className={`inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-medium ${error ? 'border-red-400/20 bg-red-400/[0.07] text-red-200' : 'border-emerald-400/20 bg-emerald-400/[0.07] text-emerald-200'}`}>
-              <span className={`h-1.5 w-1.5 rounded-full ${error ? 'bg-red-400' : 'bg-emerald-400'}`} />
-              {error ? 'Backend unavailable' : 'Runtime snapshot'}
-            </span>
             {snapshot && (
               <span className="text-[11px] text-slate-500">
                 Updated {new Date(snapshot.collectedAt).toLocaleTimeString()}
@@ -168,7 +157,7 @@ const MetricsView: React.FC = () => {
           <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
             <div>
               <h3 className="text-sm font-semibold text-slate-100">AI request activity</h3>
-              <p className="mt-1 text-xs text-slate-500">New Spring AI operations between live snapshots · last 24 readings</p>
+              <p className="mt-1 text-xs text-slate-500">New AI operations between live snapshots · last 24 readings</p>
             </div>
             <span className="inline-flex items-center gap-1.5 rounded-lg border border-slate-800 bg-slate-950/70 px-2.5 py-1.5 text-[11px] text-slate-400">
               <span className="h-2 w-2 rounded-full bg-blue-400" />
@@ -185,7 +174,7 @@ const MetricsView: React.FC = () => {
                   </div>
                 ))}
               </div>
-              <svg className="absolute inset-x-11 bottom-7 top-1 h-[calc(100%-2rem)] w-[calc(100%-3rem)] overflow-visible" viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="Spring AI operation count between recent metric snapshots">
+              <svg className="absolute inset-x-11 bottom-7 top-1 h-[calc(100%-2rem)] w-[calc(100%-3rem)] overflow-visible" viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="AI operation count between recent metric snapshots">
                 <defs>
                   <linearGradient id="live-activity-area" x1="0" x2="0" y1="0" y2="1">
                     <stop offset="0%" stopColor="#60a5fa" stopOpacity=".24" />
@@ -205,7 +194,7 @@ const MetricsView: React.FC = () => {
               loading={isLoading}
               message={aiMetrics.length
                 ? 'Waiting for another Micrometer snapshot to calculate the activity trend.'
-                : 'No Spring AI operation timers found yet. Generate a chat request to begin collecting data.'}
+                : 'No AI operation timers found yet. Generate a chat request to begin collecting data.'}
             />
           )}
         </section>
@@ -215,9 +204,9 @@ const MetricsView: React.FC = () => {
             <div className="mb-5 flex items-start justify-between gap-3">
               <div>
                 <h3 className="text-sm font-semibold text-slate-100">AI model operations</h3>
-                <p className="mt-1 text-xs text-slate-500">Counts grouped from Spring AI operation timers</p>
+                <p className="mt-1 text-xs text-slate-500">Counts grouped from AI operation timers</p>
               </div>
-              <CircleHelp className="h-4 w-4 text-slate-500" aria-label="Only models tagged by the Spring AI observations are listed" />
+              <CircleHelp className="h-4 w-4 text-slate-500" aria-label="Only models tagged by AI observations are listed" />
             </div>
             {modelUsage.length ? (
               <div className="space-y-4">
@@ -239,7 +228,7 @@ const MetricsView: React.FC = () => {
                 })}
               </div>
             ) : (
-              <EmptyState loading={isLoading} message="No Spring AI operation timers found in the Micrometer registry." />
+              <EmptyState loading={isLoading} message="No AI operation timers found in the metrics registry." />
             )}
           </div>
 
@@ -261,7 +250,7 @@ const MetricsView: React.FC = () => {
                 ))}
               </div>
             ) : (
-              <EmptyState loading={isLoading} message="No Spring AI token usage metrics reported." />
+              <EmptyState loading={isLoading} message="No AI token usage metrics reported." />
             )}
           </div>
         </section>
@@ -305,7 +294,7 @@ const MetricCard: React.FC<MetricCardProps> = ({ label, value, icon: Icon, tone 
 const EmptyState: React.FC<{ loading: boolean; message: string }> = ({ loading, message }) => (
   <div className="flex min-h-28 flex-col items-center justify-center rounded-xl border border-dashed border-slate-800 px-4 text-center">
     {loading ? <RefreshCw className="mb-2 h-4 w-4 animate-spin text-blue-400" /> : <Database className="mb-2 h-4 w-4 text-slate-600" />}
-    <p className="max-w-md text-xs leading-relaxed text-slate-500">{loading ? 'Loading Spring Boot meters…' : message}</p>
+    <p className="max-w-md text-xs leading-relaxed text-slate-500">{loading ? 'Loading metrics…' : message}</p>
   </div>
 );
 
