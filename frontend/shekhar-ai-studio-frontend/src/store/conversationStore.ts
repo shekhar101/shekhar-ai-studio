@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import type { Conversation, ConversationMessage } from '../types';
 import { conversationApi } from '../services/conversationApi';
 import { useAuthStore } from './authStore';
+import toast from 'react-hot-toast';
 
 interface ConversationState {
   conversations: Conversation[];
@@ -57,8 +58,6 @@ export const useConversationStore = create<ConversationState>((set, get) => ({
 
   loadChats: async () => {
     const userId = getUserId();
-    if (userId === 'anonymous') return;
-
     set({ isLoadingChats: true });
     try {
       // Load streaming preference
@@ -67,7 +66,7 @@ export const useConversationStore = create<ConversationState>((set, get) => ({
         set({ streamingMode: JSON.parse(savedMode) });
       }
 
-      const chats = await conversationApi.list(userId);
+      const chats = await conversationApi.list();
       set({ conversations: chats });
 
       // If active conversation has no messages and chats exist, optionally we can keep or load
@@ -75,24 +74,24 @@ export const useConversationStore = create<ConversationState>((set, get) => ({
       if (chats.length > 0 && (!currentActiveId || currentActiveId === initialConversationId)) {
         const firstChat = chats[0];
         set({ activeConversationId: firstChat.id });
-        const msgs = await conversationApi.getMessages(userId, firstChat.id);
+        const msgs = await conversationApi.getMessages(firstChat.id);
         set((state) => ({
           messages: { ...state.messages, [firstChat.id]: msgs },
         }));
       }
     } catch (err) {
       console.error('Failed to load chats', err);
+      toast.error('Failed to load chat history');
     } finally {
       set({ isLoadingChats: false });
     }
   },
 
   selectChat: async (id: string) => {
-    const userId = getUserId();
     set({ activeConversationId: id });
     const existingMsgs = get().messages[id];
-    if (!existingMsgs && userId !== 'anonymous') {
-      const msgs = await conversationApi.getMessages(userId, id);
+    if (!existingMsgs) {
+      const msgs = await conversationApi.getMessages(id);
       set((state) => ({
         messages: { ...state.messages, [id]: msgs },
       }));
@@ -109,10 +108,7 @@ export const useConversationStore = create<ConversationState>((set, get) => ({
   },
 
   deleteChat: async (id: string) => {
-    const userId = getUserId();
-    if (userId !== 'anonymous') {
-      await conversationApi.remove(userId, id);
-    }
+    await conversationApi.remove(id);
 
     set((state) => {
       const nextConversations = state.conversations.filter((c) => c.id !== id);
@@ -140,22 +136,17 @@ export const useConversationStore = create<ConversationState>((set, get) => ({
   renameChat: async (id: string, newTitle: string) => {
     const trimmed = newTitle.trim();
     if (!trimmed) return;
-    const userId = getUserId();
     const chat = get().conversations.find((c) => c.id === id);
     if (!chat) return;
 
     const updatedChat = { ...chat, title: trimmed, updatedAt: new Date().toISOString() };
+    await conversationApi.saveConversation(updatedChat);
     set((state) => ({
       conversations: state.conversations.map((c) => (c.id === id ? updatedChat : c)),
     }));
-
-    if (userId !== 'anonymous') {
-      await conversationApi.saveConversation(userId, updatedChat);
-    }
   },
 
   appendMessage: async (conversationId: string, message: ConversationMessage, customTitle?: string) => {
-    const userId = getUserId();
     const currentMsgs = get().messages[conversationId] || [];
     const updatedMsgs = [...currentMsgs, message];
 
@@ -191,10 +182,6 @@ export const useConversationStore = create<ConversationState>((set, get) => ({
       };
     });
 
-    if (userId !== 'anonymous') {
-      await conversationApi.saveConversation(userId, updatedChat);
-      await conversationApi.saveMessages(userId, conversationId, updatedMsgs);
-    }
   },
 
   updateLastMessageContent: (conversationId: string, messageId: string, content: string, isStreaming = true) => {
@@ -211,12 +198,9 @@ export const useConversationStore = create<ConversationState>((set, get) => ({
   },
 
   updateMessageMetadata: async (conversationId: string, messageId: string, updates: Partial<ConversationMessage>) => {
-    const userId = getUserId();
-    let updatedList: ConversationMessage[] = [];
-
     set((state) => {
       const chatMsgs = state.messages[conversationId] || [];
-      updatedList = chatMsgs.map((m) => (m.id === messageId ? { ...m, ...updates } : m));
+      const updatedList = chatMsgs.map((m) => (m.id === messageId ? { ...m, ...updates } : m));
       return {
         messages: {
           ...state.messages,
@@ -224,10 +208,6 @@ export const useConversationStore = create<ConversationState>((set, get) => ({
         },
       };
     });
-
-    if (userId !== 'anonymous') {
-      await conversationApi.saveMessages(userId, conversationId, updatedList);
-    }
   },
 
   getActiveMessages: () => {

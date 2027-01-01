@@ -2,7 +2,6 @@ import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import type { UserDto } from '../types';
 import { authApi } from '../services/authApi';
-import { conversationApi } from '../services/conversationApi';
 import { useDocumentStore } from './documentStore';
 import { useConversationStore } from './conversationStore';
 import { authEnabled, guestUser } from '../config/auth';
@@ -18,7 +17,7 @@ interface AuthState {
 
 export const useAuthStore = create<AuthState>()(
   persist(
-    (set, get) => ({
+    (set) => ({
       user: authEnabled ? null : guestUser,
       token: null,
       isLoading: false,
@@ -51,10 +50,6 @@ export const useAuthStore = create<AuthState>()(
       },
 
       logout: () => {
-        const currentUser = get().user;
-        if (currentUser?.id) {
-          conversationApi.clearUserData(currentUser.id);
-        }
         // Also clear any shekhar-ai-studio:* keys in localStorage
         try {
           const keysToRemove: string[] = [];
