@@ -41,11 +41,15 @@ public class DocumentMetadataService {
     private final DocumentIngestionService ingestionService;
     private final ModelMapper modelMapper;
     private final JdbcTemplate jdbcTemplate;
+    private final GuestWorkspaceService guestWorkspaceService;
 
 
     //method to upload and parse document
     @Transactional
-    public DocumentResponseDto uploadAndProcess(MultipartFile file, User user) {
+    public DocumentResponseDto uploadAndProcess(MultipartFile file, User user, String guestSessionId) {
+        if (GuestWorkspaceService.isGuest(user)) {
+            return uploadForGuest(file, user, guestSessionId);
+        }
 
         String fileName = file.getOriginalFilename() != null ? file.getOriginalFilename() : "document";
         String contentType = file.getContentType() != null ? file.getContentType() : "application/octat-stream";
@@ -132,13 +136,53 @@ public class DocumentMetadataService {
         return false;
     }
 
-    public List<DocumentResponseDto> uploadMultipleDocuments(List<MultipartFile> files, User user) {
+    private DocumentResponseDto uploadForGuest(MultipartFile file, User user, String guestSessionId) {
+        String fileName = file.getOriginalFilename() != null ? file.getOriginalFilename() : "document";
+        String contentType = file.getContentType() != null ? file.getContentType() : "application/octet-stream";
+        String contentHash = calculateContentHash(file);
+        if (guestWorkspaceService.hasDocumentContent(guestSessionId, contentHash)) {
+            throw new DuplicateDocumentException("This document has already been uploaded.");
+        }
+
+        LocalDateTime now = LocalDateTime.now();
+        DocumentMetadata metadata = DocumentMetadata.builder()
+                .id(UUID.randomUUID())
+                .filename(fileName)
+                .contentType(contentType)
+                .contentHash(contentHash)
+                .fileSize(file.getSize())
+                .status(DocumentStatus.UPLOADING)
+                .createdAt(now)
+                .updatedAt(now)
+                .build();
+
+        List<Document> parsedDocs = parserService.parse(file);
+        List<String> vectorIds = ingestionService.ingestForGuest(
+                metadata, parsedDocs, guestWorkspaceService.vectorStore(guestSessionId));
+        metadata.setUpdatedAt(LocalDateTime.now());
+        guestWorkspaceService.addDocument(guestSessionId, metadata, vectorIds);
+
+        return DocumentResponseDto.builder()
+                .id(metadata.getId())
+                .fileName(metadata.getFilename())
+                .fileSize(metadata.getFileSize())
+                .chunksCreated(vectorIds.size())
+                .status(metadata.getStatus())
+                .message("Document successfully processed and indexed.")
+                .build();
+    }
+
+    public List<DocumentResponseDto> uploadMultipleDocuments(
+            List<MultipartFile> files,
+            User user,
+            String guestSessionId
+    ) {
 
 
         List<DocumentResponseDto> responseDtos = new ArrayList<>();
 
         for (MultipartFile file : files) {
-            DocumentResponseDto result = this.uploadAndProcess(file, user);
+            DocumentResponseDto result = this.uploadAndProcess(file, user, guestSessionId);
             responseDtos.add(result);
         }
 
@@ -158,23 +202,38 @@ public class DocumentMetadataService {
 
     }
 
-    public List<DocumentMetadataDto> getAllDocumentsByUser(User user) {
+    public List<DocumentMetadataDto> getAllDocumentsByUser(User user, String guestSessionId) {
+        if (GuestWorkspaceService.isGuest(user)) {
+            return guestWorkspaceService.listDocuments(guestSessionId).stream()
+                    .map(document -> modelMapper.map(document, DocumentMetadataDto.class))
+                    .toList();
+        }
         List<DocumentMetadata> documents = documentMetadataRepo.findByUserOrderByCreatedAtDesc(user);
         return documents.stream()
                 .map(documentMetadata -> modelMapper.map(documentMetadata, DocumentMetadataDto.class))
                 .toList();
     }
 
-    public DocumentMetadataDto getDocumentById(UUID id) {
-        DocumentMetadata documentMetadata = documentMetadataRepo.findById(id).orElseThrow(() -> new ResourceNotFoundException("Document with given id not found !!"));
+    public DocumentMetadataDto getDocumentById(UUID id, User user, String guestSessionId) {
+        if (GuestWorkspaceService.isGuest(user)) {
+            DocumentMetadata document = guestWorkspaceService.requireDocument(guestSessionId, id);
+            return modelMapper.map(document, DocumentMetadataDto.class);
+        }
+        DocumentMetadata documentMetadata = documentMetadataRepo.findByIdAndUser(id, user)
+                .orElseThrow(() -> new ResourceNotFoundException("Document with given id not found !!"));
         return modelMapper.map(documentMetadata, DocumentMetadataDto.class);
 
 
     }
 
     @Transactional
-    public void deleteDocument(UUID id) {
-        DocumentMetadata documentMetadata = documentMetadataRepo.findById(id).orElseThrow(() -> new ResourceNotFoundException("Document with given id not found !!"));
+    public void deleteDocument(UUID id, User user, String guestSessionId) {
+        if (GuestWorkspaceService.isGuest(user)) {
+            guestWorkspaceService.deleteDocument(guestSessionId, id);
+            return;
+        }
+        DocumentMetadata documentMetadata = documentMetadataRepo.findByIdAndUser(id, user)
+                .orElseThrow(() -> new ResourceNotFoundException("Document with given id not found !!"));
 
 
         documentMetadataRepo.delete(documentMetadata);

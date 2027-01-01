@@ -6,6 +6,7 @@ import com.shekhar.ai.studio.dto.DocumentMetadataDto;
 import com.shekhar.ai.studio.dto.DocumentResponseDto;
 import com.shekhar.ai.studio.entity.User;
 import com.shekhar.ai.studio.service.DocumentMetadataService;
+import com.shekhar.ai.studio.service.GuestWorkspaceService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -43,7 +44,8 @@ public class DocumentController {
     )
     public ResponseEntity<ApiResponse<DocumentResponseDto>> uploadDocument(
             @RequestParam("file") MultipartFile file,
-            Authentication authentication
+            Authentication authentication,
+            @RequestHeader(name = GuestWorkspaceService.SESSION_HEADER, required = false) String guestSessionId
 
     ) {
 
@@ -57,7 +59,7 @@ public class DocumentController {
 
 
 //        process the files
-        DocumentResponseDto documentResponseDto = this.documentService.uploadAndProcess(file,user);
+        DocumentResponseDto documentResponseDto = this.documentService.uploadAndProcess(file,user,guestSessionId);
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.<DocumentResponseDto>builder()
                         .success(true)
@@ -77,11 +79,12 @@ public class DocumentController {
     public ResponseEntity<ApiResponse<List<DocumentResponseDto>>> uploadMultiple(
             @RequestParam("files")
             List<MultipartFile> files,
-            Authentication authentication
+            Authentication authentication,
+            @RequestHeader(name = GuestWorkspaceService.SESSION_HEADER, required = false) String guestSessionId
     ) {
 
         User user=(User)authentication.getPrincipal();
-        List<DocumentResponseDto> responseDtos = documentService.uploadMultipleDocuments(files,user);
+        List<DocumentResponseDto> responseDtos = documentService.uploadMultipleDocuments(files,user,guestSessionId);
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(
                         ApiResponse.<List<DocumentResponseDto>>
@@ -101,10 +104,11 @@ public class DocumentController {
     @GetMapping("/user")
     @Operation(summary = "List all uploaded documents and their indexing status of the logged user")
     public ResponseEntity<ApiResponse<List<DocumentMetadataDto>>> getAllDocumentOfLoggedInUser(
-            Authentication authentication
+            Authentication authentication,
+            @RequestHeader(name = GuestWorkspaceService.SESSION_HEADER, required = false) String guestSessionId
     ){
         User user=(User)authentication.getPrincipal();
-        java.util.List<DocumentMetadataDto> documents =documentService.getAllDocumentsByUser(user);
+        java.util.List<DocumentMetadataDto> documents =documentService.getAllDocumentsByUser(user,guestSessionId);
         return ResponseEntity.ok(
                 ApiResponse.<List<DocumentMetadataDto>>
                                 builder()
@@ -138,8 +142,13 @@ public class DocumentController {
 
     @GetMapping("/{id}")
     @Operation(summary = "Get metadata of a specific document by ID")
-    public ResponseEntity<ApiResponse<DocumentMetadataDto>> getDocumentById(@PathVariable UUID id) {
-        DocumentMetadataDto document = documentService.getDocumentById(id);
+    public ResponseEntity<ApiResponse<DocumentMetadataDto>> getDocumentById(
+            @PathVariable UUID id,
+            Authentication authentication,
+            @RequestHeader(name = GuestWorkspaceService.SESSION_HEADER, required = false) String guestSessionId
+    ) {
+        User user = (User) authentication.getPrincipal();
+        DocumentMetadataDto document = documentService.getDocumentById(id, user, guestSessionId);
         return ResponseEntity.ok(
                 ApiResponse.<DocumentMetadataDto>
                                 builder()
@@ -153,8 +162,13 @@ public class DocumentController {
 
     @DeleteMapping("/{id}")
     @Operation(summary = "Delete a document and purge its vector embeddings from vector store")
-    public ResponseEntity<ApiResponse<Void>> deleteDocument(@PathVariable UUID id) {
-        documentService.deleteDocument(id);
+    public ResponseEntity<ApiResponse<Void>> deleteDocument(
+            @PathVariable UUID id,
+            Authentication authentication,
+            @RequestHeader(name = GuestWorkspaceService.SESSION_HEADER, required = false) String guestSessionId
+    ) {
+        User user = (User) authentication.getPrincipal();
+        documentService.deleteDocument(id, user, guestSessionId);
         return ResponseEntity.ok(
                 ApiResponse.<Void>
                                 builder()

@@ -30,6 +30,22 @@ public class DocumentIngestionService {
     private final AppProperties appProperties;
 
     public int ingest(DocumentMetadata metadata, List<Document> parsedDocs) {
+        return ingest(metadata, parsedDocs, vectorStore, true).size();
+    }
+
+    public List<String> ingestForGuest(DocumentMetadata metadata, List<Document> parsedDocs, VectorStore sessionVectorStore) {
+        return ingest(metadata, parsedDocs, sessionVectorStore, false)
+                .stream()
+                .map(Document::getId)
+                .toList();
+    }
+
+    private List<Document> ingest(
+            DocumentMetadata metadata,
+            List<Document> parsedDocs,
+            VectorStore targetVectorStore,
+            boolean persistMetadata
+    ) {
         log.info("Ingesting document [id={}, name={}, pages={}]", metadata.getId(),metadata.getFilename(), metadata.getFileSize());
 
         try{
@@ -52,8 +68,10 @@ public class DocumentIngestionService {
             if(chunks.isEmpty()){
                 metadata.setStatus(DocumentStatus.FAILED);
                 metadata.setErrorMessage("Document appears to be empty or unscannable");
-                documentMetadataRepo.save(metadata);
-                return 0;
+                if (persistMetadata) {
+                    documentMetadataRepo.save(metadata);
+                }
+                return List.of();
             }
 
 
@@ -67,7 +85,9 @@ public class DocumentIngestionService {
                 enrichedMetadata.put("contentType", metadata.getContentType());
                 enrichedMetadata.put("chunkIndex", i);
 //                this step is very important for user based document
-                enrichedMetadata.put("userId", metadata.getUser().getId().toString());
+                if (metadata.getUser() != null && metadata.getUser().getId() != null) {
+                    enrichedMetadata.put("userId", metadata.getUser().getId().toString());
+                }
                 // Preserve or calculate page number if available
                 Object pageNumber = chunk.getMetadata().get("page_number");
                 if (pageNumber == null) {
@@ -85,21 +105,25 @@ public class DocumentIngestionService {
 
 //            3. write chunks and embedding to pg vector
             log.info("Writing {} vector chunks to PgVectorStore for document: {}", enrichedChunks.size(), metadata.getFilename());
-            vectorStore.add(enrichedChunks);
+            targetVectorStore.add(enrichedChunks);
 
 //            4. Update document status to index
             metadata.setStatus(DocumentStatus.INDEXED);
             metadata.setTotalChunks(enrichedChunks.size());
             metadata.setErrorMessage(null);
-            documentMetadataRepo.save(metadata);
+            if (persistMetadata) {
+                documentMetadataRepo.save(metadata);
+            }
             log.info("Successfully indexed document [id={}, name={}, chunks={}]", metadata.getId(), metadata.getFilename(), enrichedChunks.size());
 
-            return enrichedChunks.size();
+            return enrichedChunks;
         }catch (Exception ex){
             log.error("Failed to ingest document into vector store: {}", metadata.getFilename(), ex);
             metadata.setStatus(DocumentStatus.FAILED);
             metadata.setErrorMessage(ex.getMessage());
-            documentMetadataRepo.save(metadata);
+            if (persistMetadata) {
+                documentMetadataRepo.save(metadata);
+            }
             throw new DocumentProcessingException("Failed to index document: " + ex.getMessage(), ex);
         }
 

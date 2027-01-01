@@ -11,5 +11,6 @@ public interface ConversationRepository extends JpaRepository<Conversation, Stri
 {
     List<Conversation> findByUserOrderByUpdatedAtDesc(User user);
     Optional<Conversation> findByIdAndUser(String id, User user);
+    boolean existsByIdAndUserNot(String id, User user);
     void deleteByIdAndUser(String id, User user);
 }

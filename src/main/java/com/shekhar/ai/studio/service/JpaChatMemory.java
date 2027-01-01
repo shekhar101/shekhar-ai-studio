@@ -7,7 +7,6 @@ import com.shekhar.ai.studio.repository.ChatMessageRepository;
 import com.shekhar.ai.studio.repository.ConversationRepository;
 
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.memory.ChatMemory;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.messages.Message;
@@ -24,11 +23,11 @@ import java.util.List;
 
 @Service
 @RequiredArgsConstructor
-@Slf4j
 public class JpaChatMemory implements ChatMemory {
 
     private final ChatMessageRepository chatMessageRepository;
     private final ConversationRepository conversationRepository;
+    private final GuestWorkspaceService guestWorkspaceService;
 
     @Transactional
     @Override
@@ -38,21 +37,17 @@ public class JpaChatMemory implements ChatMemory {
             return;
         }
 
+        GuestWorkspaceService.GuestMemoryKey guestKey = guestWorkspaceService.parseMemoryKey(conversationId);
+        if (guestKey != null) {
+            guestWorkspaceService.addMessages(guestKey.sessionId(), guestKey.conversationId(), messages);
+            return;
+        }
 
 //        get or create a new conversation
 
         Conversation conversation = conversationRepository.findById(conversationId)
-                .orElseGet(() -> {
-                    log.warn("Conversation {} not found when adding messages. Creating placeholder.", conversationId);
-                    return conversationRepository.save(
-                            Conversation.builder()
-                                    .id(conversationId)
-                                    .title("New Conversation")
-                                    .createdAt(LocalDateTime.now())
-                                    .updatedAt(LocalDateTime.now())
-                                    .build()
-                    );
-                });
+                .orElseThrow(() -> new IllegalStateException(
+                        "Conversation must exist before chat memory can be updated: " + conversationId));
 
 
         for (Message msg : messages) {
@@ -86,6 +81,10 @@ public class JpaChatMemory implements ChatMemory {
     @Override
     @Transactional(readOnly = true)
     public List<Message> get(String conversationId) {
+        GuestWorkspaceService.GuestMemoryKey guestKey = guestWorkspaceService.parseMemoryKey(conversationId);
+        if (guestKey != null) {
+            return guestWorkspaceService.getRecentMessages(guestKey.sessionId(), guestKey.conversationId(), 10);
+        }
 
         List<ChatMessage> all = chatMessageRepository.findLastNMessages(conversationId,10);
         if (all.isEmpty()) {
@@ -111,6 +110,11 @@ public class JpaChatMemory implements ChatMemory {
 
     @Override
     public void clear(String conversationId) {
+        GuestWorkspaceService.GuestMemoryKey guestKey = guestWorkspaceService.parseMemoryKey(conversationId);
+        if (guestKey != null) {
+            guestWorkspaceService.clearMessages(guestKey.sessionId(), guestKey.conversationId());
+            return;
+        }
         chatMessageRepository.deleteByConversation_Id(conversationId);
 
     }

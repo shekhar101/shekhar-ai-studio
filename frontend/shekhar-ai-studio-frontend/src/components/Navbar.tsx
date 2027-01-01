@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import {
   Bot, PanelLeft, FileText, ChevronRight, MessageSquare, Search, Layers, ChartNoAxesCombined,
-  LogOut, Shield, ChevronDown
+  LogIn, LogOut, Shield, ChevronDown
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useDocumentStore } from '../store/documentStore';
@@ -13,7 +13,7 @@ interface NavbarProps {}
 
 const Navbar: React.FC<NavbarProps> = () => {
   const { activeTab, setActiveTab, isSidebarOpen, setIsSidebarOpen, documents, selectedDocumentId } = useDocumentStore();
-  const { user, logout } = useAuthStore();
+  const { user, logout, isGuest } = useAuthStore();
   const navigate = useNavigate();
 
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -33,7 +33,7 @@ const Navbar: React.FC<NavbarProps> = () => {
 
   const handleLogout = () => {
     logout();
-    navigate('/login', { replace: true });
+    navigate('/', { replace: true });
   };
 
   const getInitials = (name?: string) => {
@@ -118,7 +118,20 @@ const Navbar: React.FC<NavbarProps> = () => {
           </div>
         )}
 
-        {authEnabled && (
+        {authEnabled && isGuest && (
+          <button
+            type="button"
+            onClick={() => navigate('/login')}
+            aria-label="Sign in"
+            title="Sign in"
+            className="flex h-9 items-center justify-center gap-2 rounded-xl border border-slate-700 bg-slate-900 px-3 text-slate-300 transition-colors hover:border-blue-500 hover:text-white"
+          >
+            <LogIn className="h-4 w-4" />
+            <span className="text-xs font-medium">Sign in</span>
+          </button>
+        )}
+
+        {authEnabled && !isGuest && (
           <div className="relative" ref={menuRef}>
             <button
               onClick={() => setIsMenuOpen(!isMenuOpen)}

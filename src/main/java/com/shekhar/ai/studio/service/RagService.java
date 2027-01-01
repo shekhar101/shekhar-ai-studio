@@ -5,6 +5,7 @@ import com.shekhar.ai.studio.config.AppProperties;
 import com.shekhar.ai.studio.dto.*;
 import com.shekhar.ai.studio.entity.Conversation;
 import com.shekhar.ai.studio.entity.User;
+import com.shekhar.ai.studio.exception.ResourceNotFoundException;
 import com.shekhar.ai.studio.repository.ConversationRepository;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -45,17 +46,18 @@ public class RagService {
 
     private final ConversationRepository conversationRepository;
     private final WebSearchService webSearchService;
+    private final GuestWorkspaceService guestWorkspaceService;
 
 
     //to ask any thing related to document
-    public ChatResponseDto askQuestion(ChatRequestDto request, User user) {
+    public ChatResponseDto askQuestion(ChatRequestDto request, User user, String guestSessionId) {
 
         long startTime = System.currentTimeMillis();
 
 
         String conversationId = request.getConversationId() != null ? request.getConversationId() : UUID.randomUUID().toString();
 
-        ensureConversationExists(conversationId, user, request.getQuestion());
+        ensureConversationExists(conversationId, user, request.getQuestion(), guestSessionId);
 
         log.info("Processing query: '{}', scoped documentId: {}", request.getQuestion(), request.getDocumentId());
 
@@ -65,7 +67,8 @@ public class RagService {
                 request.getDocumentId(),
                 request.getTopK(),
                 request.getMinSimilarity(),
-                user
+                user,
+                guestSessionId
         );
 
 
@@ -88,7 +91,8 @@ public class RagService {
                 .system(s -> s.param("doc_context", contextText)
                         .param("current_date", currentDate(request.getTimeZone())))
                 .user(request.getQuestion())
-                .advisors(a -> a.param(ChatMemory.CONVERSATION_ID, conversationId))
+                .advisors(a -> a.param(ChatMemory.CONVERSATION_ID,
+                        memoryConversationId(user, guestSessionId, conversationId)))
                 .call().content();
         long responseTime = System.currentTimeMillis() - startTime;
         log.info("Completed Q&A in {} ms with {} citations", responseTime, citationDtos.size());
@@ -103,38 +107,65 @@ public class RagService {
 
     }
 
-    private void ensureConversationExists(String conversationId, User user, @NotBlank(message = "Question cannot be empty") String question) {
+    private void ensureConversationExists(
+            String conversationId,
+            User user,
+            @NotBlank(message = "Question cannot be empty") String question,
+            String guestSessionId
+    ) {
+        if (GuestWorkspaceService.isGuest(user)) {
+            guestWorkspaceService.ensureConversation(
+                    guestSessionId,
+                    conversationId,
+                    question.length() > 50 ? question.substring(0, 47) + "....." : question,
+                    user
+            );
+            return;
+        }
 
-        conversationRepository.findByIdAndUser(conversationId, user)
-                .orElseGet(() -> {
-                    String title = question.length() > 50 ? question.substring(0, 47) + "....." : question;
-                    return conversationRepository.save(
-                            Conversation.builder().id(conversationId)
-                                    .title(title)
-                                    .user(user)
-                                    .createdAt(LocalDateTime.now())
-                                    .updatedAt(LocalDateTime.now())
-                                    .build()
-                    );
-                });
+        if (conversationRepository.findByIdAndUser(conversationId, user).isPresent()) {
+            return;
+        }
+        if (conversationRepository.existsByIdAndUserNot(conversationId, user)) {
+            throw new ResourceNotFoundException("Conversation not found");
+        }
 
+        String title = question.length() > 50 ? question.substring(0, 47) + "....." : question;
+        conversationRepository.save(
+                Conversation.builder().id(conversationId)
+                        .title(title)
+                        .user(user)
+                        .createdAt(LocalDateTime.now())
+                        .updatedAt(LocalDateTime.now())
+                        .build()
+        );
 
     }
 
+    private String memoryConversationId(User user, String guestSessionId, String conversationId) {
+        return GuestWorkspaceService.isGuest(user)
+                ? guestWorkspaceService.memoryKey(guestSessionId, conversationId)
+                : conversationId;
+    }
 
     // this streams
-    public Flux<ServerSentEvent<String>> streamQuestionAnswer(ChatRequestDto requestDto, User user) {
+    public Flux<ServerSentEvent<String>> streamQuestionAnswer(
+            ChatRequestDto requestDto,
+            User user,
+            String guestSessionId
+    ) {
         log.info("Streaming query: '{}'", requestDto.getQuestion());
         String conversationId = requestDto.getConversationId() != null ? requestDto.getConversationId() : UUID.randomUUID().toString();
         requestDto.setConversationId(conversationId);
-        ensureConversationExists(conversationId, user, requestDto.getQuestion());
+        ensureConversationExists(conversationId, user, requestDto.getQuestion(), guestSessionId);
 
         List<Document> relevantDocuments = retrieveRelevantDocuments(
                 requestDto.getQuestion(),
                 requestDto.getDocumentId(),
                 requestDto.getTopK(),
                 requestDto.getMinSimilarity(),
-                user
+                user,
+                guestSessionId
         );
         List<WebSearchResultDto> webResults = Boolean.TRUE.equals(requestDto.getWebSearch())
                 ? webSearchService.search(requestDto.getQuestion(), requestDto.getWebSearchMaxResults())
@@ -146,7 +177,8 @@ public class RagService {
                 .system(s -> s.param("doc_context", contextText)
                         .param("current_date", currentDate(requestDto.getTimeZone())))
                 .user(requestDto.getQuestion())
-                .advisors(a -> a.param(ChatMemory.CONVERSATION_ID, conversationId))
+                .advisors(a -> a.param(ChatMemory.CONVERSATION_ID,
+                        memoryConversationId(user, guestSessionId, conversationId)))
                 .stream()
                 .content()
                 .map(token -> ServerSentEvent.builder(token).build())
@@ -268,10 +300,16 @@ public class RagService {
     }
 
 
-    public SearchResultDto searchSimilarChunks(SearchRequestDto request, User user) {
+    public SearchResultDto searchSimilarChunks(SearchRequestDto request, User user, String guestSessionId) {
 
-
-        java.util.List<Document> matchedDocs = retrieveRelevantDocuments(request.getQuery(), request.getDocumentId(), request.getTopK(), request.getSimilaritySearch(), user);
+        java.util.List<Document> matchedDocs = retrieveRelevantDocuments(
+                request.getQuery(),
+                request.getDocumentId(),
+                request.getTopK(),
+                request.getSimilaritySearch(),
+                user,
+                guestSessionId
+        );
 
         List<CitationDto> citations = matchedDocs.stream().map(this::mapToCitation).toList();
 
@@ -311,7 +349,14 @@ public class RagService {
     }
 
     //    this is very important document that fetches the similar result from vector db
-    private List<Document> retrieveRelevantDocuments(@NotBlank(message = "Query cannot be empty") String query, UUID documentId, Integer topK, Double similaritySearch, User user) {
+    private List<Document> retrieveRelevantDocuments(
+            @NotBlank(message = "Query cannot be empty") String query,
+            UUID documentId,
+            Integer topK,
+            Double similaritySearch,
+            User user,
+            String guestSessionId
+    ) {
 
         int effectiveTopK = (topK != null && topK > 0) ? topK : appProperties.getRag().getTopK();
 
@@ -325,29 +370,32 @@ public class RagService {
             searchRequestBuilder.similarityThreshold(effectiveSimilarity);
         }
 
+        VectorStore targetVectorStore = vectorStore;
+        if (GuestWorkspaceService.isGuest(user)) {
+            targetVectorStore = guestWorkspaceService.vectorStore(guestSessionId);
+            if (documentId != null) {
+                guestWorkspaceService.requireDocument(guestSessionId, documentId);
+            }
+        }
         FilterExpressionBuilder b = new FilterExpressionBuilder();
-        Filter.Expression filterExpression;
-        if (documentId != null) {
-            log.info("Filtering from document :");
-
-            filterExpression =
+        if (GuestWorkspaceService.isGuest(user)) {
+            if (documentId != null) {
+                searchRequestBuilder.filterExpression(b.eq("documentId", documentId.toString()).build());
+            }
+        } else if (documentId != null) {
+            searchRequestBuilder.filterExpression(
                     b.and(
-//                            introduced userId filter
                             b.eq("userId", user.getId().toString()),
                             b.eq("documentId", documentId.toString())
-
-                    ).build();
-
+                    ).build()
+            );
         } else {
-            // introduced userId filter
-            filterExpression = b.eq("userId", user.getId().toString()).build();
-
+            searchRequestBuilder.filterExpression(b.eq("userId", user.getId().toString()).build());
         }
-        searchRequestBuilder.filterExpression(filterExpression);
 
 
         try {
-            List<Document> documents = vectorStore.similaritySearch(searchRequestBuilder.build());
+            List<Document> documents = targetVectorStore.similaritySearch(searchRequestBuilder.build());
             log.info("Retrieved {} chunks for query: '{}' (scoped docId: {})", documents.size(), query, documentId);
             return documents;
         } catch (Exception e) {

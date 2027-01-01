@@ -1,6 +1,6 @@
 import type { UserDto } from '../types';
 
-export const authEnabled = import.meta.env.VITE_AUTH_ENABLED === 'true';
+export const authEnabled = import.meta.env.VITE_AUTH_ENABLED !== 'false';
 
 export const guestUser: UserDto = {
   id: 'guest',

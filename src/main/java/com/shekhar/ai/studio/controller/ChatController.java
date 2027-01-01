@@ -2,6 +2,7 @@ package com.shekhar.ai.studio.controller;
 
 import com.shekhar.ai.studio.dto.*;
 import com.shekhar.ai.studio.entity.User;
+import com.shekhar.ai.studio.service.GuestWorkspaceService;
 import com.shekhar.ai.studio.service.RagService;
 import io.micrometer.core.instrument.search.Search;
 import io.swagger.v3.oas.annotations.Operation;
@@ -34,11 +35,12 @@ public class ChatController {
     @Operation(summary = "Ask a question against all documents or a specific document with citations")
     public ResponseEntity<ApiResponse<ChatResponseDto>> askQuestion(
             @Valid @RequestBody ChatRequestDto requestDto,
-            Authentication authentication
+            Authentication authentication,
+            @RequestHeader(name = GuestWorkspaceService.SESSION_HEADER, required = false) String guestSessionId
     ) {
 
         User user=(User)authentication.getPrincipal();
-        ChatResponseDto chatResponseDto = ragService.askQuestion(requestDto,user);
+        ChatResponseDto chatResponseDto = ragService.askQuestion(requestDto,user,guestSessionId);
         return ResponseEntity.ok(
                 ApiResponse.
                         <ChatResponseDto>
@@ -56,10 +58,11 @@ public class ChatController {
     @Operation(summary = "Stream real-time Q&A answer tokens via Server-Sent Events (SSE)")
     public Flux<ServerSentEvent<String>> streamQuestion(
             @Valid @RequestBody ChatRequestDto requestDto,
-            Authentication authentication
+            Authentication authentication,
+            @RequestHeader(name = GuestWorkspaceService.SESSION_HEADER, required = false) String guestSessionId
     ){
         User user= (User) authentication.getPrincipal();
-        return ragService.streamQuestionAnswer(requestDto,user);
+        return ragService.streamQuestionAnswer(requestDto,user,guestSessionId);
     }
 
 
@@ -67,12 +70,13 @@ public class ChatController {
     @Operation(summary = "Perform semantic similarity search on stored document vectors")
     public ResponseEntity<ApiResponse<SearchResultDto>> searchSimilar(
             @Valid @RequestBody SearchRequestDto request,
-            Authentication authentication
+            Authentication authentication,
+            @RequestHeader(name = GuestWorkspaceService.SESSION_HEADER, required = false) String guestSessionId
 
     ) {
 
         User user= (User) authentication.getPrincipal();
-        SearchResultDto results = ragService.searchSimilarChunks(request,user);
+        SearchResultDto results = ragService.searchSimilarChunks(request,user,guestSessionId);
         return ResponseEntity.ok(
                 ApiResponse.
                         <SearchResultDto>

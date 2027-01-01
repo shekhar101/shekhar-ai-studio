@@ -33,14 +33,15 @@ const Dashboard: React.FC = () => {
   } = useConversationStore();
   const token = useAuthStore((state) => state.token);
   const user = useAuthStore((state) => state.user);
+  const isGuest = useAuthStore((state) => state.isGuest);
   const [isUploadOpen, setIsUploadOpen] = useState(false);
 
   useEffect(() => {
-    if (user && (!authEnabled || token)) {
+    if (user && (!authEnabled || token || isGuest)) {
       fetchDocuments();
       loadChats();
     }
-  }, [token, user, fetchDocuments, loadChats]);
+  }, [token, user, isGuest, fetchDocuments, loadChats]);
 
   useEffect(() => {
     const mobileViewport = window.matchMedia('(max-width: 767px)');

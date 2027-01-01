@@ -29,6 +29,9 @@ public class User {
     @Enumerated(EnumType.STRING)
     private  Role role;
 
+    @Transient
+    private boolean guest;
+
     @Column(unique = true,nullable = false)
     private  String email;
 

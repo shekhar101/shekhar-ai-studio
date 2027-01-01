@@ -7,9 +7,9 @@ interface ProtectedRouteProps {
 }
 
 const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
-  const token = useAuthStore((state) => state.token);
+  const { token, isGuest } = useAuthStore();
 
-  if (!token) {
+  if (!token && !isGuest) {
     return <Navigate to="/login" replace />;
   }
 

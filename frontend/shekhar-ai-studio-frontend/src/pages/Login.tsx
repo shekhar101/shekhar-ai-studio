@@ -13,7 +13,7 @@ const Login: React.FC = () => {
   const [touched, setTouched] = useState({ username: false, password: false });
 
   const navigate = useNavigate();
-  const { login, token } = useAuthStore();
+  const { login, continueAsGuest, token } = useAuthStore();
 
   useEffect(() => {
     if (token) {
@@ -173,6 +173,20 @@ const Login: React.FC = () => {
               </button>
             </div>
           </form>
+
+          <button
+            type="button"
+            onClick={() => {
+              continueAsGuest();
+              navigate('/', { replace: true });
+            }}
+            className="mt-4 w-full rounded-xl border border-slate-700 px-4 py-2.5 text-sm font-medium text-slate-300 transition-colors hover:border-blue-500 hover:text-white"
+          >
+            Continue as guest
+          </button>
+          <p className="mt-2 text-center text-xs text-slate-500">
+            Guest uploads and chats stay in memory for this browser session.
+          </p>
 
           <div className="mt-6 pt-5 border-t border-slate-800">
             <div className="flex items-center justify-center gap-2 text-xs text-slate-400">

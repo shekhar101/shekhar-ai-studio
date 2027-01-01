@@ -10,6 +10,7 @@ import type {
 } from '../types';
 import { useAuthStore } from '../store/authStore';
 import { authEnabled } from '../config/auth';
+import { getGuestSessionId } from './guestSession';
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '/api/v1').replace(/\/$/, '');
 
@@ -26,6 +27,10 @@ api.interceptors.request.use(
     const token = useAuthStore.getState().token;
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
+    }
+    const { isGuest } = useAuthStore.getState();
+    if (!authEnabled || isGuest) {
+      config.headers['X-Guest-Session'] = getGuestSessionId();
     }
     return config;
   },
@@ -119,6 +124,10 @@ export const chatApi = {
     };
     if (token) {
       headers['Authorization'] = `Bearer ${token}`;
+    }
+    const { isGuest } = useAuthStore.getState();
+    if (!authEnabled || isGuest) {
+      headers['X-Guest-Session'] = getGuestSessionId();
     }
 
     const response = await fetch(`${API_BASE_URL}/chat/stream`, {

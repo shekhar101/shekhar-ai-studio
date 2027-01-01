@@ -7,4 +7,4 @@ server:
   port: ${PORT:8081}
 app:
   auth:
-    enabled: ${AUTH_ENABLED:false}
+    enabled: ${AUTH_ENABLED:true}

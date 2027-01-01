@@ -5,21 +5,25 @@ import { authApi } from '../services/authApi';
 import { useDocumentStore } from './documentStore';
 import { useConversationStore } from './conversationStore';
 import { authEnabled, guestUser } from '../config/auth';
+import { getGuestSessionId, resetGuestSessionId } from '../services/guestSession';
 
 interface AuthState {
   user: UserDto | null;
   token: string | null;
+  isGuest: boolean;
   isLoading: boolean;
   login: (username: string, password: string) => Promise<void>;
   register: (username: string, email: string, password: string) => Promise<UserDto>;
+  continueAsGuest: () => void;
   logout: () => void;
 }
 
 export const useAuthStore = create<AuthState>()(
   persist(
     (set) => ({
-      user: authEnabled ? null : guestUser,
+      user: guestUser,
       token: null,
+      isGuest: true,
       isLoading: false,
 
       login: async (username: string, password: string) => {
@@ -29,6 +33,7 @@ export const useAuthStore = create<AuthState>()(
           set({
             user: response.user,
             token: response.accessToken,
+            isGuest: false,
             isLoading: false,
           });
         } catch (error) {
@@ -49,6 +54,14 @@ export const useAuthStore = create<AuthState>()(
         }
       },
 
+      continueAsGuest: () => {
+        resetGuestSessionId();
+        getGuestSessionId();
+        useDocumentStore.getState().reset();
+        useConversationStore.getState().reset();
+        set({ user: guestUser, token: null, isGuest: true, isLoading: false });
+      },
+
       logout: () => {
         // Also clear any shekhar-ai-studio:* keys in localStorage
         try {
@@ -65,21 +78,33 @@ export const useAuthStore = create<AuthState>()(
         }
 
         // Reset stores
+        resetGuestSessionId();
         useDocumentStore.getState().reset();
         useConversationStore.getState().reset();
 
-        set({ user: authEnabled ? null : guestUser, token: null, isLoading: false });
+        set({
+          user: guestUser,
+          token: null,
+          isGuest: true,
+          isLoading: false,
+        });
       },
     }),
     {
-      name: 'shekhar-ai-studio-auth',
+      name: 'shekhar-ai-studio-auth-v2',
       storage: createJSONStorage(() => localStorage),
-      partialize: (state) => authEnabled ? ({ user: state.user, token: state.token }) : ({}),
+      partialize: (state) => authEnabled && state.token
+        ? ({ user: state.user, token: state.token, isGuest: false })
+        : ({}),
       merge: (persistedState, currentState) => {
         if (!authEnabled || persistedState === null || typeof persistedState !== 'object') {
           return currentState;
         }
-        return Object.assign({}, currentState, persistedState);
+        const persisted = persistedState as Partial<AuthState>;
+        if (!persisted.token || !persisted.user) {
+          return currentState;
+        }
+        return Object.assign({}, currentState, persisted, { isGuest: false });
       },
     }
   )
