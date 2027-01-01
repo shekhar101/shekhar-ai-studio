@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
+import { FileText, MessageSquare } from 'lucide-react';
 import { useDocumentStore } from './store/documentStore';
 import { useConversationStore } from './store/conversationStore';
 import { useAuthStore } from './store/authStore';
@@ -18,8 +19,18 @@ import Login from './pages/Login';
 import Register from './pages/Register';
 
 const Dashboard: React.FC = () => {
-  const { activeTab, fetchDocuments, setIsSidebarOpen } = useDocumentStore();
-  const { loadChats } = useConversationStore();
+  const {
+    activeTab,
+    documents,
+    isLoadingDocuments,
+    fetchDocuments,
+    setIsSidebarOpen,
+  } = useDocumentStore();
+  const {
+    conversations,
+    isLoadingChats,
+    loadChats,
+  } = useConversationStore();
   const token = useAuthStore((state) => state.token);
   const user = useAuthStore((state) => state.user);
   const [isUploadOpen, setIsUploadOpen] = useState(false);
@@ -43,18 +54,49 @@ const Dashboard: React.FC = () => {
     <div className="app-shell flex flex-col overflow-hidden">
       <Navbar />
 
-      <div className="flex min-h-0 flex-1 overflow-hidden">
-        <Sidebar onUploadClick={() => setIsUploadOpen(true)} />
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+        <section
+          aria-label="Workspace overview"
+          className="grid flex-shrink-0 grid-cols-2 gap-2 border-b border-slate-800/80 bg-slate-950/35 px-3 py-2 sm:gap-3 sm:px-6"
+        >
+          <div className="flex items-center gap-3 rounded-xl border border-slate-800 bg-slate-900/70 px-3 py-2">
+            <span className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg bg-blue-500/15 text-blue-400">
+              <MessageSquare className="h-4 w-4" />
+            </span>
+            <div className="min-w-0">
+              <p className="truncate text-[10px] font-semibold uppercase tracking-wider text-slate-500">Active chats</p>
+              <p className="text-sm font-bold text-white" aria-live="polite">
+                {isLoadingChats ? '—' : conversations.length}
+              </p>
+            </div>
+          </div>
 
-        {/* Main content */}
-        <main id="workspace-content" role="tabpanel" className="min-h-0 min-w-0 flex-1 overflow-hidden">
-          {activeTab === 'chat' && (
-            <ChatView onUploadClick={() => setIsUploadOpen(true)} />
-          )}
-          {activeTab === 'search' && <SearchView />}
-          {activeTab === 'chunks' && <ChunksView />}
-          {activeTab === 'metrics' && <MetricsView />}
-        </main>
+          <div className="flex items-center gap-3 rounded-xl border border-slate-800 bg-slate-900/70 px-3 py-2">
+            <span className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-400">
+              <FileText className="h-4 w-4" />
+            </span>
+            <div className="min-w-0">
+              <p className="truncate text-[10px] font-semibold uppercase tracking-wider text-slate-500">Documents</p>
+              <p className="text-sm font-bold text-white" aria-live="polite">
+                {isLoadingDocuments ? '—' : documents.length}
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <div className="flex min-h-0 flex-1 overflow-hidden">
+          <Sidebar onUploadClick={() => setIsUploadOpen(true)} />
+
+          {/* Main content */}
+          <main id="workspace-content" role="tabpanel" className="min-h-0 min-w-0 flex-1 overflow-hidden">
+            {activeTab === 'chat' && (
+              <ChatView onUploadClick={() => setIsUploadOpen(true)} />
+            )}
+            {activeTab === 'search' && <SearchView />}
+            {activeTab === 'chunks' && <ChunksView />}
+            {activeTab === 'metrics' && <MetricsView />}
+          </main>
+        </div>
       </div>
 
       <UploadDialog isOpen={isUploadOpen} onClose={() => setIsUploadOpen(false)} />
