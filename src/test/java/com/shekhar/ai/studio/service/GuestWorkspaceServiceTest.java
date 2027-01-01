@@ -1,5 +1,6 @@
 package com.shekhar.ai.studio.service;
 
+import com.shekhar.ai.studio.dto.GuestSessionSummaryDto;
 import com.shekhar.ai.studio.entity.DocumentMetadata;
 import com.shekhar.ai.studio.entity.User;
 import com.shekhar.ai.studio.exception.ResourceNotFoundException;
@@ -8,6 +9,7 @@ import org.springframework.ai.chat.messages.UserMessage;
 import org.springframework.ai.embedding.EmbeddingModel;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -54,5 +56,30 @@ class GuestWorkspaceServiceTest {
         assertEquals(sessionId, parsed.sessionId());
         assertEquals("chat-1", parsed.conversationId());
         assertNull(service.parseMemoryKey("chat-1"));
+    }
+
+    @Test
+    void summarizesEachGuestSessionSeparatelyWithoutExposingSessionIds() {
+        GuestWorkspaceService service = new GuestWorkspaceService(mock(EmbeddingModel.class));
+        User guest = User.builder().guest(true).build();
+        String firstSession = UUID.randomUUID().toString();
+        String secondSession = UUID.randomUUID().toString();
+
+        service.ensureConversation(firstSession, "chat-1", "Question", guest);
+        service.addDocument(firstSession, DocumentMetadata.builder()
+                .id(UUID.randomUUID())
+                .createdAt(LocalDateTime.now())
+                .build(), List.of());
+        service.ensureConversation(secondSession, "chat-2", "Another question", guest);
+
+        List<GuestSessionSummaryDto> summaries = service.listWorkspaceSummaries();
+
+        assertEquals(2, summaries.size());
+        assertTrue(summaries.stream().anyMatch(summary ->
+                summary.chatCount() == 1 && summary.documentCount() == 1));
+        assertTrue(summaries.stream().anyMatch(summary ->
+                summary.chatCount() == 1 && summary.documentCount() == 0));
+        assertTrue(summaries.stream().noneMatch(summary ->
+                summary.sessionRef().equals(firstSession) || summary.sessionRef().equals(secondSession)));
     }
 }

@@ -54,7 +54,8 @@ public class SecurityConfig {
                     ).permitAll();
                     auth.requestMatchers("/api/v1/admin/**").hasRole(Role.ADMIN.toString());
                     if (authEnabled) {
-                        auth.requestMatchers("/api/v1/**").hasRole(Role.USER.toString());
+                        auth.requestMatchers("/api/v1/**")
+                                .hasAnyRole(Role.USER.toString(), Role.ADMIN.toString());
                     } else {
                         auth.requestMatchers("/api/v1/**").permitAll();
                     }

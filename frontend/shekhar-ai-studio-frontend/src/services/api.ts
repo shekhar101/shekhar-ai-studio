@@ -1,6 +1,7 @@
 import axios from 'axios';
 import type {
   ApiResponse,
+  AdminWorkspaceActivityDto,
   ChatRequestDto,
   ChatResponseDto,
   DocumentMetadataDto,
@@ -170,6 +171,13 @@ export interface MetricsSnapshot {
 export const metricsApi = {
   getSnapshot: async (): Promise<ApiResponse<MetricsSnapshot>> => {
     const { data } = await api.get<ApiResponse<MetricsSnapshot>>('/metrics');
+    return data;
+  },
+};
+
+export const adminApi = {
+  getWorkspaceActivity: async (): Promise<ApiResponse<AdminWorkspaceActivityDto>> => {
+    const { data } = await api.get<ApiResponse<AdminWorkspaceActivityDto>>('/admin/workspace-activity');
     return data;
   },
 };

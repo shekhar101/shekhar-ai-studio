@@ -2,6 +2,7 @@ package com.shekhar.ai.studio.service;
 
 import com.shekhar.ai.studio.dto.ChatMessageDto;
 import com.shekhar.ai.studio.dto.ConversationDto;
+import com.shekhar.ai.studio.dto.GuestSessionSummaryDto;
 import com.shekhar.ai.studio.entity.*;
 import com.shekhar.ai.studio.exception.ResourceNotFoundException;
 import lombok.RequiredArgsConstructor;
@@ -15,10 +16,14 @@ import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -206,6 +211,33 @@ public class GuestWorkspaceService {
             return workspace.documents.values().stream()
                     .sorted(Comparator.comparing(DocumentMetadata::getCreatedAt).reversed())
                     .toList();
+        }
+    }
+
+    public List<GuestSessionSummaryDto> listWorkspaceSummaries() {
+        removeExpiredWorkspaces();
+        return workspaces.entrySet().stream()
+                .map(entry -> {
+                    GuestWorkspace workspace = entry.getValue();
+                    synchronized (workspace) {
+                        return new GuestSessionSummaryDto(
+                                sessionReference(entry.getKey()),
+                                workspace.conversations.size(),
+                                workspace.documents.size()
+                        );
+                    }
+                })
+                .sorted(Comparator.comparing(GuestSessionSummaryDto::sessionRef))
+                .toList();
+    }
+
+    private String sessionReference(String sessionId) {
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256")
+                    .digest(sessionId.getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(digest, 0, 6);
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 is not available.", e);
         }
     }
 

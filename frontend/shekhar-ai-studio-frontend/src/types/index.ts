@@ -14,6 +14,24 @@ export interface UserDto {
   role: string;
 }
 
+export interface UserWorkspaceSummaryDto {
+  id: number;
+  username: string;
+  chatCount: number;
+  documentCount: number;
+}
+
+export interface GuestSessionSummaryDto {
+  sessionRef: string;
+  chatCount: number;
+  documentCount: number;
+}
+
+export interface AdminWorkspaceActivityDto {
+  users: UserWorkspaceSummaryDto[];
+  guestSessions: GuestSessionSummaryDto[];
+}
+
 export interface LoginRequest {
   username: string;
   password: string;

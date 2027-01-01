@@ -1,9 +1,11 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-  Activity, Bot, CircleHelp, Clock3, Cpu, Database, RefreshCw, Zap,
+  Activity, Bot, CircleHelp, Clock3, Cpu, Database, RefreshCw, Users, UserRound, Zap,
 } from 'lucide-react';
-import { metricsApi } from '../services/api';
+import { adminApi, metricsApi } from '../services/api';
 import type { MetricsSnapshot, RuntimeMetric } from '../services/api';
+import type { AdminWorkspaceActivityDto } from '../types';
+import { useAuthStore } from '../store/authStore';
 
 const AI_OPERATION_METRIC = /^(gen_ai\.client\.operation(?:\.duration)?|spring\.ai\..*(operation|duration).*)$/;
 
@@ -47,10 +49,14 @@ function toSnapshotSample(snapshot: MetricsSnapshot): SnapshotSample {
 }
 
 const MetricsView: React.FC = () => {
+  const isAdmin = useAuthStore((state) => state.user?.role === 'ADMIN');
   const [snapshot, setSnapshot] = useState<MetricsSnapshot | null>(null);
+  const [workspaceActivity, setWorkspaceActivity] = useState<AdminWorkspaceActivityDto | null>(null);
   const [history, setHistory] = useState<SnapshotSample[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [isLoadingWorkspaceActivity, setIsLoadingWorkspaceActivity] = useState(true);
+  const [workspaceActivityError, setWorkspaceActivityError] = useState<string | null>(null);
 
   const refresh = useCallback(async (showLoading = true) => {
     if (showLoading) setIsLoading(true);
@@ -71,11 +77,35 @@ const MetricsView: React.FC = () => {
     }
   }, []);
 
+  const refreshWorkspaceActivity = useCallback(async (showLoading = true) => {
+    if (showLoading) setIsLoadingWorkspaceActivity(true);
+    try {
+      const response = await adminApi.getWorkspaceActivity();
+      if (!response.success || !response.data) {
+        throw new Error(response.message || 'Workspace activity response was empty');
+      }
+      setWorkspaceActivity(response.data);
+      setWorkspaceActivityError(null);
+    } catch (requestError) {
+      console.error('Failed to fetch workspace activity', requestError);
+      setWorkspaceActivityError('Could not load user and guest activity. Check your admin access and try again.');
+    } finally {
+      setIsLoadingWorkspaceActivity(false);
+    }
+  }, []);
+
   useEffect(() => {
     void Promise.resolve().then(() => refresh(false));
     const interval = window.setInterval(() => void refresh(false), 30_000);
     return () => window.clearInterval(interval);
   }, [refresh]);
+
+  useEffect(() => {
+    if (!isAdmin) return;
+    void Promise.resolve().then(() => refreshWorkspaceActivity(false));
+    const interval = window.setInterval(() => void refreshWorkspaceActivity(false), 30_000);
+    return () => window.clearInterval(interval);
+  }, [isAdmin, refreshWorkspaceActivity]);
 
   const metrics = snapshot?.metrics ?? [];
   const aiMetrics = metrics.filter((metric) => metric.name.startsWith('gen_ai.') || metric.name.startsWith('spring.ai.'));
@@ -147,6 +177,63 @@ const MetricsView: React.FC = () => {
           <MetricCard label="Avg. model latency" value={averageLatencyMs == null ? '—' : `${formatNumber(averageLatencyMs, 1)} ms`} icon={Clock3} tone="cyan" />
           <MetricCard label="HTTP requests" value={formatNumber(httpCount)} icon={Activity} tone="emerald" />
         </section>
+
+        {isAdmin && (
+          <section aria-label="User and guest activity" className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="text-sm font-semibold text-slate-100">User and guest activity</h3>
+                <p className="mt-1 text-xs text-slate-500">Chat and document counts by registered user and active guest session</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => void refreshWorkspaceActivity()}
+                disabled={isLoadingWorkspaceActivity}
+                className="inline-flex items-center gap-2 rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-medium text-slate-200 transition-colors hover:border-slate-600 disabled:cursor-wait disabled:opacity-60"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${isLoadingWorkspaceActivity ? 'animate-spin' : ''}`} />
+                Refresh users
+              </button>
+            </div>
+
+            {workspaceActivityError && (
+              <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-400/20 bg-red-400/[0.06] px-4 py-3 text-sm text-red-200">
+                <span>{workspaceActivityError}</span>
+                <button type="button" onClick={() => void refreshWorkspaceActivity()} className="font-medium underline underline-offset-4">Retry</button>
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+              <WorkspaceActivityTable
+                title="Registered users"
+                icon={Users}
+                emptyMessage="No registered users found."
+                loading={isLoadingWorkspaceActivity && !workspaceActivity}
+                rows={workspaceActivity?.users.map((user) => ({
+                  id: String(user.id),
+                  name: user.username,
+                  chatCount: user.chatCount,
+                  documentCount: user.documentCount,
+                })) ?? []}
+              />
+              <WorkspaceActivityTable
+                title="Guest sessions"
+                icon={UserRound}
+                emptyMessage="No active guest sessions."
+                loading={isLoadingWorkspaceActivity && !workspaceActivity}
+                rows={workspaceActivity?.guestSessions.map((session) => ({
+                  id: session.sessionRef,
+                  name: `Guest · ${session.sessionRef}`,
+                  chatCount: session.chatCount,
+                  documentCount: session.documentCount,
+                })) ?? []}
+              />
+            </div>
+            <p className="text-[11px] leading-relaxed text-slate-500">
+              Guest sessions are temporary and expire after 30 minutes of inactivity or when the backend restarts.
+            </p>
+          </section>
+        )}
 
         <section className="rounded-2xl border border-slate-800/90 bg-slate-900/55 p-4 sm:p-5">
           <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
@@ -283,6 +370,61 @@ const MetricCard: React.FC<MetricCardProps> = ({ label, value, icon: Icon, tone 
     </div>
     <p className="mt-4 text-2xl font-semibold tracking-tight text-white sm:text-[28px]">{value}</p>
     <p className="mt-1 text-[10px] text-slate-600">Since application start</p>
+  </article>
+);
+
+interface WorkspaceActivityRow {
+  id: string;
+  name: string;
+  chatCount: number;
+  documentCount: number;
+}
+
+const WorkspaceActivityTable: React.FC<{
+  title: string;
+  icon: React.ElementType;
+  emptyMessage: string;
+  loading: boolean;
+  rows: WorkspaceActivityRow[];
+}> = ({ title, icon: Icon, emptyMessage, loading, rows }) => (
+  <article className="overflow-hidden rounded-2xl border border-slate-800/90 bg-slate-900/55">
+    <div className="flex items-center gap-2 border-b border-slate-800/90 px-4 py-3">
+      <Icon className="h-4 w-4 text-blue-300" />
+      <h4 className="text-sm font-semibold text-slate-100">{title}</h4>
+      {!loading && <span className="text-xs tabular-nums text-slate-500">({rows.length})</span>}
+    </div>
+    {loading ? (
+      <div className="p-4">
+        <EmptyState loading message="Loading activity…" />
+      </div>
+    ) : rows.length ? (
+      <div className="overflow-x-auto">
+        <table className="w-full text-left text-xs">
+          <thead className="bg-slate-950/50 text-[10px] uppercase tracking-wider text-slate-500">
+            <tr>
+              <th scope="col" className="px-4 py-2.5 font-semibold">User / session</th>
+              <th scope="col" className="px-4 py-2.5 text-right font-semibold">Chats</th>
+              <th scope="col" className="px-4 py-2.5 text-right font-semibold">Documents</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-800/70">
+            {rows.map((row) => (
+              <tr key={row.id} className="text-slate-300">
+                <th scope="row" className="max-w-48 truncate px-4 py-3 font-medium text-slate-100" title={row.name}>
+                  {row.name}
+                </th>
+                <td className="px-4 py-3 text-right tabular-nums">{formatNumber(row.chatCount)}</td>
+                <td className="px-4 py-3 text-right tabular-nums">{formatNumber(row.documentCount)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    ) : (
+      <div className="p-4">
+        <EmptyState loading={false} message={emptyMessage} />
+      </div>
+    )}
   </article>
 );
 
