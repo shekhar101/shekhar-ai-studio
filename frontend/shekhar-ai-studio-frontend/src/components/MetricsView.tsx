@@ -122,11 +122,6 @@ const MetricsView: React.FC = () => {
             {error ? 'Backend unavailable' : 'Live AI metrics'}
           </span>
           <div className="flex w-full items-center justify-between gap-2 sm:w-auto sm:justify-start">
-            {snapshot && (
-              <span className="whitespace-nowrap text-[11px] text-slate-500">
-                Updated {new Date(snapshot.collectedAt).toLocaleTimeString()}
-              </span>
-            )}
             <button
               type="button"
               onClick={() => void refresh()}
