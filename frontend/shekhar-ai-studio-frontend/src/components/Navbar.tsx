@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import {
-  Bot, PanelLeft, FileText, ChevronRight, MessageSquare, Search, Layers,
+  Bot, PanelLeft, FileText, ChevronRight, MessageSquare, Search, Layers, ChartNoAxesCombined,
   MessageSquarePlus,
   LogOut, Shield, ChevronDown
 } from 'lucide-react';
@@ -44,10 +44,11 @@ const Navbar: React.FC<NavbarProps> = () => {
     return name.slice(0, 2).toUpperCase();
   };
 
-  const tabs: { id: 'chat' | 'search' | 'chunks'; label: string; icon: React.FC<{ className?: string }> }[] = [
+  const tabs: { id: 'chat' | 'search' | 'chunks' | 'metrics'; label: string; icon: React.FC<{ className?: string }> }[] = [
     { id: 'chat', label: 'Chat', icon: MessageSquare },
     { id: 'search', label: 'Search', icon: Search },
     { id: 'chunks', label: 'Chunks', icon: Layers },
+    { id: 'metrics', label: 'Metrics', icon: ChartNoAxesCombined },
   ];
 
   return (

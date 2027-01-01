@@ -1,0 +1,312 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import {
+  Activity, Bot, CircleHelp, Clock3, Cpu, Database, RefreshCw, Zap,
+} from 'lucide-react';
+import { metricsApi } from '../services/api';
+import type { MetricsSnapshot, RuntimeMetric } from '../services/api';
+
+const AI_OPERATION_METRIC = /^(gen_ai\.client\.operation(?:\.duration)?|spring\.ai\..*(operation|duration).*)$/;
+
+interface SnapshotSample {
+  collectedAt: string;
+  operations: number;
+  tokens: number;
+  httpRequests: number;
+}
+
+function measurement(metric: RuntimeMetric, statistic: string): number {
+  return metric.measurements.find((value) => value.statistic === statistic)?.value ?? 0;
+}
+
+function sumMeasurements(metrics: RuntimeMetric[], statistic: string): number {
+  return metrics.reduce((total, metric) => total + measurement(metric, statistic), 0);
+}
+
+function formatNumber(value: number, maximumFractionDigits = 0): string {
+  return new Intl.NumberFormat(undefined, { maximumFractionDigits }).format(value);
+}
+
+function formatTokens(value: number): string {
+  if (value >= 1_000_000) return `${formatNumber(value / 1_000_000, 2)}M`;
+  if (value >= 1_000) return `${formatNumber(value / 1_000, 1)}K`;
+  return formatNumber(value);
+}
+
+function toSnapshotSample(snapshot: MetricsSnapshot): SnapshotSample {
+  const metrics = snapshot.metrics;
+  const aiMetrics = metrics.filter((metric) => metric.name.startsWith('gen_ai.') || metric.name.startsWith('spring.ai.'));
+  const tokens = aiMetrics.filter((metric) => metric.name.includes('token.usage'));
+  const totalTokens = sumMeasurements(tokens.filter((metric) => metric.tags['gen_ai.token.type'] === 'total'), 'COUNT');
+  const categorizedTokens = sumMeasurements(tokens.filter((metric) => metric.tags['gen_ai.token.type'] !== 'total'), 'COUNT');
+  return {
+    collectedAt: snapshot.collectedAt,
+    operations: sumMeasurements(aiMetrics.filter((metric) => AI_OPERATION_METRIC.test(metric.name)), 'COUNT'),
+    tokens: totalTokens || categorizedTokens,
+    httpRequests: sumMeasurements(metrics.filter((metric) => metric.name === 'http.server.requests'), 'COUNT'),
+  };
+}
+
+const MetricsView: React.FC = () => {
+  const [snapshot, setSnapshot] = useState<MetricsSnapshot | null>(null);
+  const [history, setHistory] = useState<SnapshotSample[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const refresh = useCallback(async (showLoading = true) => {
+    if (showLoading) setIsLoading(true);
+    try {
+      const response = await metricsApi.getSnapshot();
+      if (!response.success || !response.data) {
+        throw new Error(response.message || 'Metrics response was empty');
+      }
+      setError(null);
+      setSnapshot(response.data);
+      const sample = toSnapshotSample(response.data);
+      setHistory((previous) => [...previous, sample].slice(-24));
+    } catch (requestError) {
+      console.error('Failed to fetch Spring Boot metrics', requestError);
+      setError('Could not load metrics from Spring Boot. Check that the backend is running and try again.');
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void Promise.resolve().then(() => refresh(false));
+    const interval = window.setInterval(() => void refresh(false), 30_000);
+    return () => window.clearInterval(interval);
+  }, [refresh]);
+
+  const metrics = snapshot?.metrics ?? [];
+  const aiMetrics = metrics.filter((metric) => metric.name.startsWith('gen_ai.') || metric.name.startsWith('spring.ai.'));
+  const operationMetrics = aiMetrics.filter((metric) => AI_OPERATION_METRIC.test(metric.name));
+  const tokenMetrics = aiMetrics.filter((metric) => metric.name.includes('token.usage'));
+  const httpMetrics = metrics.filter((metric) => metric.name === 'http.server.requests');
+  const requestCount = sumMeasurements(operationMetrics, 'COUNT');
+  const elapsedSeconds = sumMeasurements(operationMetrics, 'TOTAL_TIME');
+  const tokenUsage = ['input', 'output', 'total'].map((type) => ({
+    type,
+    count: sumMeasurements(tokenMetrics.filter((metric) => metric.tags['gen_ai.token.type'] === type), 'COUNT'),
+  })).filter((usage) => usage.count > 0);
+  const totalTokenCount = tokenUsage.find((usage) => usage.type === 'total')?.count
+    ?? tokenUsage.filter((usage) => usage.type !== 'total').reduce((total, usage) => total + usage.count, 0);
+  const httpCount = sumMeasurements(httpMetrics, 'COUNT');
+  const averageLatencyMs = requestCount > 0 ? elapsedSeconds / requestCount * 1000 : null;
+  const activitySamples = history.map((sample, index) => {
+    if (index === 0) return 0;
+    const previous = history[index - 1];
+    return sample.operations >= previous.operations
+      ? sample.operations - previous.operations
+      : sample.operations;
+  });
+  const maxActivity = Math.max(...activitySamples, 1);
+  const chartPoints = activitySamples
+    .map((value, index) => `${(index / Math.max(activitySamples.length - 1, 1)) * 100},${92 - (value / maxActivity) * 82}`)
+    .join(' ');
+  const chartArea = `0,100 ${chartPoints} 100,100`;
+
+  const modelUsageByName = new Map<string, number>();
+  for (const metric of operationMetrics) {
+    const model = metric.tags['gen_ai.request.model'] ?? metric.tags.model ?? metric.tags['spring.ai.model'] ?? 'Unspecified model';
+    modelUsageByName.set(model, (modelUsageByName.get(model) ?? 0) + measurement(metric, 'COUNT'));
+  }
+  const modelUsage = [...modelUsageByName.entries()].sort((a, b) => b[1] - a[1]);
+
+  return (
+    <div className="h-full overflow-y-auto bg-[#0b1120]">
+      <div className="mx-auto max-w-[1440px] space-y-5 p-4 sm:p-6 lg:p-8">
+        <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+          <div>
+            <div className="mb-2 flex items-center gap-2 text-xs font-medium text-blue-300">
+              <span className="flex h-6 w-6 items-center justify-center rounded-lg border border-blue-400/20 bg-blue-400/10">
+                <Activity className="h-3.5 w-3.5" />
+              </span>
+              SPRING BOOT ACTUATOR
+            </div>
+            <h2 className="text-2xl font-semibold tracking-tight text-white sm:text-3xl">AI metrics</h2>
+            <p className="mt-1.5 max-w-xl text-sm text-slate-400">
+              Live metrics reported by this Spring Boot application.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className={`inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-medium ${error ? 'border-red-400/20 bg-red-400/[0.07] text-red-200' : 'border-emerald-400/20 bg-emerald-400/[0.07] text-emerald-200'}`}>
+              <span className={`h-1.5 w-1.5 rounded-full ${error ? 'bg-red-400' : 'bg-emerald-400'}`} />
+              {error ? 'Backend unavailable' : 'Runtime snapshot'}
+            </span>
+            {snapshot && (
+              <span className="text-[11px] text-slate-500">
+                Updated {new Date(snapshot.collectedAt).toLocaleTimeString()}
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={() => void refresh()}
+              disabled={isLoading}
+              className="inline-flex items-center gap-2 rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-medium text-slate-200 transition-colors hover:border-slate-600 disabled:cursor-wait disabled:opacity-60"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? 'animate-spin' : ''}`} />
+              Refresh
+            </button>
+          </div>
+        </header>
+
+        {error && (
+          <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-400/20 bg-red-400/[0.06] px-4 py-3 text-sm text-red-200">
+            <span>{error}</span>
+            <button type="button" onClick={() => void refresh()} className="font-medium underline underline-offset-4">Retry</button>
+          </div>
+        )}
+
+        <section aria-label="Key metrics" className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <MetricCard label="AI operations" value={isLoading && !snapshot ? 'Loading…' : formatNumber(requestCount)} icon={Zap} tone="blue" />
+          <MetricCard label="Tokens observed" value={tokenMetrics.length ? formatTokens(totalTokenCount) : '—'} icon={Cpu} tone="violet" />
+          <MetricCard label="Avg. model latency" value={averageLatencyMs == null ? '—' : `${formatNumber(averageLatencyMs, 1)} ms`} icon={Clock3} tone="cyan" />
+          <MetricCard label="HTTP requests" value={formatNumber(httpCount)} icon={Activity} tone="emerald" />
+        </section>
+
+        <section className="rounded-2xl border border-slate-800/90 bg-slate-900/55 p-4 sm:p-5">
+          <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h3 className="text-sm font-semibold text-slate-100">AI request activity</h3>
+              <p className="mt-1 text-xs text-slate-500">New Spring AI operations between live snapshots · last 24 readings</p>
+            </div>
+            <span className="inline-flex items-center gap-1.5 rounded-lg border border-slate-800 bg-slate-950/70 px-2.5 py-1.5 text-[11px] text-slate-400">
+              <span className="h-2 w-2 rounded-full bg-blue-400" />
+              AI operations
+            </span>
+          </div>
+          {history.length > 1 ? (
+            <div className="relative h-48">
+              <div className="absolute inset-0 flex flex-col justify-between pb-6" aria-hidden="true">
+                {[maxActivity, Math.round(maxActivity / 2), 0].map((tick, index) => (
+                  <div key={`${tick}-${index}`} className="flex items-center gap-3">
+                    <span className="w-8 text-right text-[10px] tabular-nums text-slate-600">{formatNumber(tick)}</span>
+                    <div className="h-px flex-1 border-t border-dashed border-slate-800" />
+                  </div>
+                ))}
+              </div>
+              <svg className="absolute inset-x-11 bottom-7 top-1 h-[calc(100%-2rem)] w-[calc(100%-3rem)] overflow-visible" viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="Spring AI operation count between recent metric snapshots">
+                <defs>
+                  <linearGradient id="live-activity-area" x1="0" x2="0" y1="0" y2="1">
+                    <stop offset="0%" stopColor="#60a5fa" stopOpacity=".24" />
+                    <stop offset="100%" stopColor="#60a5fa" stopOpacity="0" />
+                  </linearGradient>
+                </defs>
+                <polygon points={chartArea} fill="url(#live-activity-area)" />
+                <polyline points={chartPoints} fill="none" stroke="#60a5fa" strokeWidth="1.5" vectorEffect="non-scaling-stroke" strokeLinejoin="round" strokeLinecap="round" />
+              </svg>
+              <div className="absolute bottom-0 left-11 right-0 flex justify-between text-[10px] text-slate-600">
+                <span>{new Date(history[0].collectedAt).toLocaleTimeString()}</span>
+                <span>{new Date(history[history.length - 1].collectedAt).toLocaleTimeString()}</span>
+              </div>
+            </div>
+          ) : (
+            <EmptyState
+              loading={isLoading}
+              message={aiMetrics.length
+                ? 'Waiting for another Micrometer snapshot to calculate the activity trend.'
+                : 'No Spring AI operation timers found yet. Generate a chat request to begin collecting data.'}
+            />
+          )}
+        </section>
+
+        <section className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(300px,0.9fr)]">
+          <div className="rounded-2xl border border-slate-800/90 bg-slate-900/55 p-4 sm:p-5">
+            <div className="mb-5 flex items-start justify-between gap-3">
+              <div>
+                <h3 className="text-sm font-semibold text-slate-100">AI model operations</h3>
+                <p className="mt-1 text-xs text-slate-500">Counts grouped from Spring AI operation timers</p>
+              </div>
+              <CircleHelp className="h-4 w-4 text-slate-500" aria-label="Only models tagged by the Spring AI observations are listed" />
+            </div>
+            {modelUsage.length ? (
+              <div className="space-y-4">
+                {modelUsage.map(([model, count]) => {
+                  const maxCount = Math.max(...modelUsage.map(([, requests]) => requests), 1);
+                  return (
+                    <div key={model}>
+                      <div className="mb-2 flex items-center justify-between gap-3">
+                        <span className="flex min-w-0 items-center gap-2 truncate text-xs font-medium text-slate-200">
+                          <Bot className="h-3.5 w-3.5 shrink-0 text-blue-400" />{model}
+                        </span>
+                        <span className="shrink-0 text-xs tabular-nums text-slate-400">{formatNumber(count)} calls</span>
+                      </div>
+                      <div className="h-1.5 overflow-hidden rounded-full bg-slate-800">
+                        <div className="h-full rounded-full bg-blue-400" style={{ width: `${count / maxCount * 100}%` }} />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <EmptyState loading={isLoading} message="No Spring AI operation timers found in the Micrometer registry." />
+            )}
+          </div>
+
+          <div className="rounded-2xl border border-slate-800/90 bg-slate-900/55 p-4 sm:p-5">
+            <div className="mb-5 flex items-start justify-between gap-3">
+              <div>
+                <h3 className="text-sm font-semibold text-slate-100">Token usage</h3>
+                <p className="mt-1 text-xs text-slate-500">Aggregated once per token type across models</p>
+              </div>
+              <Database className="h-4 w-4 text-slate-500" />
+            </div>
+            {tokenUsage.length ? (
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                {tokenUsage.map((usage) => (
+                  <div key={usage.type} className="rounded-xl border border-slate-800 bg-slate-950/60 p-3">
+                    <p className="text-xs font-medium capitalize text-slate-300">{usage.type} tokens</p>
+                    <p className="mt-2 text-lg font-semibold tabular-nums text-white">{formatNumber(usage.count)}</p>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <EmptyState loading={isLoading} message="No Spring AI token usage metrics reported." />
+            )}
+          </div>
+        </section>
+
+        <p className="flex items-start gap-2 pb-2 text-xs leading-relaxed text-slate-500">
+          <Cpu className="mt-0.5 h-3.5 w-3.5 shrink-0 text-blue-400/70" />
+          Counters are held in memory since application start; the activity trend is collected while this dashboard is open.
+        </p>
+      </div>
+    </div>
+  );
+};
+
+interface MetricCardProps {
+  label: string;
+  value: string;
+  icon: React.ElementType;
+  tone: 'blue' | 'violet' | 'cyan' | 'emerald';
+}
+
+const tones = {
+  blue: { icon: 'bg-blue-400/10 text-blue-300', glow: 'from-blue-500/[0.07]' },
+  violet: { icon: 'bg-violet-400/10 text-violet-300', glow: 'from-violet-500/[0.07]' },
+  cyan: { icon: 'bg-cyan-400/10 text-cyan-300', glow: 'from-cyan-500/[0.07]' },
+  emerald: { icon: 'bg-emerald-400/10 text-emerald-300', glow: 'from-emerald-500/[0.07]' },
+};
+
+const MetricCard: React.FC<MetricCardProps> = ({ label, value, icon: Icon, tone }) => (
+  <article className={`rounded-2xl border border-slate-800/90 bg-gradient-to-br ${tones[tone].glow} to-slate-900/60 p-4 sm:p-5`}>
+    <div className="flex items-center justify-between">
+      <span className="text-xs font-medium text-slate-400">{label}</span>
+      <span className={`flex h-8 w-8 items-center justify-center rounded-xl ${tones[tone].icon}`}>
+        <Icon className="h-4 w-4" />
+      </span>
+    </div>
+    <p className="mt-4 text-2xl font-semibold tracking-tight text-white sm:text-[28px]">{value}</p>
+    <p className="mt-1 text-[10px] text-slate-600">Since application start</p>
+  </article>
+);
+
+const EmptyState: React.FC<{ loading: boolean; message: string }> = ({ loading, message }) => (
+  <div className="flex min-h-28 flex-col items-center justify-center rounded-xl border border-dashed border-slate-800 px-4 text-center">
+    {loading ? <RefreshCw className="mb-2 h-4 w-4 animate-spin text-blue-400" /> : <Database className="mb-2 h-4 w-4 text-slate-600" />}
+    <p className="max-w-md text-xs leading-relaxed text-slate-500">{loading ? 'Loading Spring Boot meters…' : message}</p>
+  </div>
+);
+
+export default MetricsView;

@@ -140,3 +140,27 @@ export const chatApi = {
 };
 
 export default api;
+
+export interface MetricMeasurement {
+  statistic: string;
+  value: number;
+}
+
+export interface RuntimeMetric {
+  name: string;
+  description: string | null;
+  tags: Record<string, string>;
+  measurements: MetricMeasurement[];
+}
+
+export interface MetricsSnapshot {
+  collectedAt: string;
+  metrics: RuntimeMetric[];
+}
+
+export const metricsApi = {
+  getSnapshot: async (): Promise<ApiResponse<MetricsSnapshot>> => {
+    const { data } = await api.get<ApiResponse<MetricsSnapshot>>('/metrics');
+    return data;
+  },
+};

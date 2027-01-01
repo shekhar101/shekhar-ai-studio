@@ -10,6 +10,7 @@ import Sidebar from './components/Sidebar';
 import ChatView from './components/ChatView';
 import SearchView from './components/SearchView';
 import ChunksView from './components/ChunksView';
+import MetricsView from './components/MetricsView';
 import UploadDialog from './components/UploadDialog';
 import ProtectedRoute from './components/ProtectedRoute';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -52,6 +53,7 @@ const Dashboard: React.FC = () => {
           )}
           {activeTab === 'search' && <SearchView />}
           {activeTab === 'chunks' && <ChunksView />}
+          {activeTab === 'metrics' && <MetricsView />}
         </main>
       </div>
 

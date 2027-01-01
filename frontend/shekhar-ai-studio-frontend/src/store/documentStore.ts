@@ -7,11 +7,11 @@ interface DocumentState {
   documents: DocumentMetadataDto[];
   selectedDocumentId: string | null;
   isLoadingDocuments: boolean;
-  activeTab: 'chat' | 'search' | 'chunks';
+  activeTab: 'chat' | 'search' | 'chunks' | 'metrics';
   isSidebarOpen: boolean;
 
   setSelectedDocumentId: (id: string | null) => void;
-  setActiveTab: (tab: 'chat' | 'search' | 'chunks') => void;
+  setActiveTab: (tab: 'chat' | 'search' | 'chunks' | 'metrics') => void;
   setIsSidebarOpen: (v: boolean) => void;
   fetchDocuments: () => Promise<void>;
   deleteDocument: (id: string) => Promise<void>;
