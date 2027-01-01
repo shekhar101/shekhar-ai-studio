@@ -115,13 +115,13 @@ const MetricsView: React.FC = () => {
   return (
     <div className="h-full overflow-y-auto bg-[#0b1120]">
       <div className="mx-auto max-w-[1440px] space-y-5 p-4 sm:p-6 lg:p-8">
-        <header className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-          <span className={`inline-flex w-fit items-center gap-2 rounded-lg border px-3 py-2 text-xs font-medium ${error ? 'border-red-400/20 bg-red-400/[0.07] text-red-200' : 'border-emerald-400/20 bg-emerald-400/[0.07] text-emerald-200'}`}>
-            <span className={`h-1.5 w-1.5 rounded-full ${error ? 'bg-red-400' : 'bg-emerald-400'}`} />
-            <Activity className="h-3.5 w-3.5" />
-            {error ? 'Backend unavailable' : 'Live AI metrics'}
-          </span>
-          <div className="flex w-full items-center justify-between gap-2 sm:w-auto sm:justify-start">
+        <header className="flex justify-start">
+          <div className="flex flex-wrap items-center justify-start gap-2">
+            <span className={`inline-flex w-fit items-center gap-2 rounded-lg border px-3 py-2 text-xs font-medium ${error ? 'border-red-400/20 bg-red-400/[0.07] text-red-200' : 'border-emerald-400/20 bg-emerald-400/[0.07] text-emerald-200'}`}>
+              <span className={`h-1.5 w-1.5 rounded-full ${error ? 'bg-red-400' : 'bg-emerald-400'}`} />
+              <Activity className="h-3.5 w-3.5" />
+              {error ? 'Backend unavailable' : 'Live AI metrics'}
+            </span>
             <button
               type="button"
               onClick={() => void refresh()}
