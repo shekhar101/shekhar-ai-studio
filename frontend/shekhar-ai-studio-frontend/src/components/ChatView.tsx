@@ -16,10 +16,11 @@ import 'prismjs/components/prism-yaml';
 import 'prismjs/components/prism-css';
 import 'prismjs/components/prism-markdown';
 import {
-  Send, Bot, User, Loader2, ChevronDown, ChevronUp, FileText,
+  Send, User, Loader2, ChevronDown, ChevronUp, FileText,
   Zap, Sparkles, RotateCcw, Square, Copy, Check, Radio, RadioOff,
   Globe, Earth, Upload, MessageSquare, MessageSquarePlus, Search, Layers,
 } from 'lucide-react';
+import AiIcon from './AiIcon';
 import { chatApi } from '../services/api';
 import { useDocumentStore } from '../store/documentStore';
 import { useConversationStore } from '../store/conversationStore';
@@ -338,7 +339,7 @@ const MessageBubble: React.FC<{ message: ConversationMessage }> = ({ message }) 
           ? 'bg-blue-600 shadow-blue-500/30'
           : 'bg-gradient-to-br from-blue-500 to-blue-600 shadow-blue-500/30'
       )}>
-        {isUser ? <User className="w-3.5 h-3.5 text-white" /> : <Bot className="w-3.5 h-3.5 text-white" />}
+        {isUser ? <User className="w-3.5 h-3.5 text-white" /> : <AiIcon className="w-5 h-5 text-white" />}
       </div>
 
       {/* Content */}
@@ -412,7 +413,7 @@ const MessageBubble: React.FC<{ message: ConversationMessage }> = ({ message }) 
 const TypingIndicator = () => (
   <div className="flex gap-3 animate-fade-in">
     <div className="w-8 h-8 flex-shrink-0 rounded-full bg-gradient-to-br from-blue-500 to-blue-600 flex items-center justify-center">
-      <Bot className="w-3.5 h-3.5 text-white" />
+      <AiIcon className="w-5 h-5 text-white" />
     </div>
     <div className="bg-[#1e293b] border border-[#334155] rounded-2xl rounded-tl-sm px-4 py-3">
       <div className="flex items-center gap-1 h-4">

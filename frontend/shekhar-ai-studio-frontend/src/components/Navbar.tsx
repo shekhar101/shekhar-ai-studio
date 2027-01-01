@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import {
-  Bot, PanelLeft, FileText, ChevronRight, MessageSquare, Search, Layers, ChartNoAxesCombined,
+  FileText, ChevronRight, MessageSquare, Search, Layers, ChartNoAxesCombined,
   LogIn, LogOut, Shield, ChevronDown
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
@@ -8,6 +8,7 @@ import { useDocumentStore } from '../store/documentStore';
 import { useAuthStore } from '../store/authStore';
 import { clsx } from 'clsx';
 import { authEnabled } from '../config/auth';
+import AiIcon from './AiIcon';
 
 interface NavbarProps {}
 
@@ -50,27 +51,19 @@ const Navbar: React.FC<NavbarProps> = () => {
 
   return (
     <header className="glass-header relative flex items-center h-14 px-2 sm:px-4 gap-1 sm:gap-2 border-b border-slate-800/80 flex-shrink-0 z-20">
-      {/* Left: sidebar toggle */}
-      <div className="flex items-center flex-shrink-0">
-        <button
-          onClick={() => setIsSidebarOpen(!isSidebarOpen)}
-          aria-label={isSidebarOpen ? 'Close sidebar' : 'Open sidebar'}
-          className="p-1.5 hover:bg-[#1e293b] rounded-lg transition-colors group cursor-pointer"
-          title="Toggle sidebar"
-        >
-          <PanelLeft className={clsx('w-4 h-4 transition-colors', isSidebarOpen ? 'text-slate-400' : 'text-blue-400')} />
-        </button>
-      </div>
-
       <div className="flex min-w-0 ml-1 items-center">
         <button
           type="button"
-          onClick={() => setActiveTab('chat')}
-          aria-label="Go to chat"
+          onClick={() => {
+            setActiveTab('chat');
+            setIsSidebarOpen(!isSidebarOpen);
+          }}
+          aria-label={isSidebarOpen ? 'Close sidebar and go to chat' : 'Open sidebar and go to chat'}
+          title={isSidebarOpen ? 'Close sidebar' : 'Open sidebar'}
           className="group flex items-center gap-2 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
         >
           <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-blue-500 to-blue-600 shadow-sm shadow-blue-500/30 transition-transform group-hover:scale-105">
-            <Bot className="h-4 w-4 text-white" />
+            <AiIcon className="h-5 w-5 text-white" />
           </span>
           <span className="whitespace-nowrap text-sm font-semibold text-white transition-colors group-hover:text-blue-100">
             Shekhar AI
