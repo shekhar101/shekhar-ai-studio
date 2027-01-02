@@ -4,5 +4,6 @@ public enum DocumentStatus {
     UPLOADING,
     PROCESSING,
     INDEXED,
-    FAILED
+    FAILED,
+    CANCELLED
 }
