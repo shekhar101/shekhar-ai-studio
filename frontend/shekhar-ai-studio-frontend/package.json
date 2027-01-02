@@ -9,12 +9,19 @@
     "lint": "oxlint",
     "preview": "vite preview"
   },
+  "overrides": {
+    "image-size": "^2.0.3"
+  },
   "dependencies": {
     "@types/prismjs": "^1.26.6",
     "axios": "^1.19.0",
     "clsx": "^2.1.1",
+    "docx": "^9.25.0",
     "framer-motion": "^13.1.0",
+    "jspdf": "^4.2.1",
+    "jszip": "^3.10.2",
     "lucide-react": "^1.33.0",
+    "pptxgenjs": "^4.0.1",
     "prismjs": "^1.30.0",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",

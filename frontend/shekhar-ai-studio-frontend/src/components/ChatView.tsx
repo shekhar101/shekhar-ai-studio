@@ -15,7 +15,7 @@ import 'prismjs/components/prism-yaml';
 import 'prismjs/components/prism-css';
 import 'prismjs/components/prism-markdown';
 import {
-  Send, User, ChevronDown, ChevronUp, FileText,
+  Send, User, ChevronDown, ChevronUp, FileText, Download,
   Zap, Sparkles, RotateCcw, Square, Copy, Check,
   Globe, Upload, MessageSquare, Search, Layers, Image as ImageIcon, X,
 } from 'lucide-react';
@@ -24,6 +24,12 @@ import { chatApi } from '../services/api';
 import { useDocumentStore } from '../store/documentStore';
 import { useConversationStore } from '../store/conversationStore';
 import type { ChatModelOptions, ConversationMessage, CitationDto } from '../types';
+import {
+  detectDocumentExportFormat,
+  downloadDocument,
+  getDocumentFilename,
+  type DocumentExportFormat,
+} from '../utils/documentExport';
 import { clsx } from 'clsx';
 import toast from 'react-hot-toast';
 
@@ -284,7 +290,7 @@ const CitationCard: React.FC<{ citation: CitationDto; index: number }> = ({ cita
 };
 
 /* ─── Message bubble ────────────────────────────────────────────── */
-const MessageBubble: React.FC<{ message: ConversationMessage }> = ({ message }) => {
+const MessageBubble: React.FC<{ message: ConversationMessage; exportFormat: DocumentExportFormat }> = ({ message, exportFormat }) => {
   const isUser = message.messageType === 'USER';
   const [showCitations, setShowCitations] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -295,6 +301,15 @@ const MessageBubble: React.FC<{ message: ConversationMessage }> = ({ message }) 
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
     toast.success('Copied to clipboard');
+  };
+
+  const handleDownload = async () => {
+    try {
+      await downloadDocument(message.content, exportFormat, getDocumentFilename(message.content, exportFormat));
+      toast.success(`Document downloaded as ${exportFormat.toUpperCase()}`);
+    } catch (error: unknown) {
+      toast.error(error instanceof Error ? error.message : 'Failed to generate document');
+    }
   };
 
   const timeStr = message.createdAt
@@ -349,13 +364,24 @@ const MessageBubble: React.FC<{ message: ConversationMessage }> = ({ message }) 
 
           {/* Copy button (assistant only) */}
           {!isUser && !message.isStreaming && message.content && (
-            <button
-              onClick={handleCopy}
-              className="opacity-0 group-hover:opacity-100 flex items-center gap-1 text-xs text-slate-500 hover:text-slate-300 transition-all cursor-pointer"
-              title="Copy message"
-            >
-              {copied ? <Check className="w-3.5 h-3.5 text-green-400" /> : <Copy className="w-3.5 h-3.5" />}
-            </button>
+            <>
+              <button
+                onClick={handleCopy}
+                className="opacity-100 sm:opacity-0 sm:group-hover:opacity-100 flex items-center gap-1 text-xs text-slate-500 hover:text-slate-300 transition-all cursor-pointer"
+                title="Copy message"
+                aria-label="Copy message"
+              >
+                {copied ? <Check className="w-3.5 h-3.5 text-green-400" /> : <Copy className="w-3.5 h-3.5" />}
+              </button>
+              <button
+                onClick={handleDownload}
+                className="opacity-100 sm:opacity-0 sm:group-hover:opacity-100 flex items-center gap-1 text-xs text-slate-500 hover:text-slate-300 transition-all cursor-pointer"
+                title={`Download document as ${exportFormat.toUpperCase()}`}
+                aria-label={`Download document as ${exportFormat.toUpperCase()}`}
+              >
+                <Download className="w-3.5 h-3.5" />
+              </button>
+            </>
           )}
         </div>
 
@@ -727,9 +753,14 @@ const ChatView: React.FC<ChatViewProps> = ({ onUploadClick }) => {
         )}
 
         {/* Message list */}
-        {messages.map((msg) => (
-          <MessageBubble key={msg.id} message={msg} />
-        ))}
+        {messages.map((msg, index) => {
+          const precedingUserMessage = messages.slice(0, index).reverse()
+            .find((item) => item.messageType === 'USER');
+          const exportFormat = precedingUserMessage
+            ? detectDocumentExportFormat(precedingUserMessage.content) ?? 'md'
+            : 'md';
+          return <MessageBubble key={msg.id} message={msg} exportFormat={exportFormat} />;
+        })}
 
         <div ref={bottomRef} />
       </div>
@@ -828,7 +859,7 @@ const ChatView: React.FC<ChatViewProps> = ({ onUploadClick }) => {
               isBusy ? 'Waiting for response…' :
               selectedDoc ? `Ask about "${selectedDoc.filename}"…` :
               selectedImages.length ? 'Ask about the attached images…' :
-              'Ask a question about your documents…'
+              'Ask anything or request a document…'
             }
             rows={1}
             disabled={isBusy}
