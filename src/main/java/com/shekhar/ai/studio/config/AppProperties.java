@@ -40,6 +40,9 @@ public class AppProperties {
         private  int minChunkSizeChars=350;
         private  int minChunkLengthToEmbed=5;
         private  int maxNumChunks=10000;
+        private int embeddingTokensPerMinute = 30_000;
+        private int embeddingUploadTokensPerMinute = 24_000;
+        private int embeddingBatchSize = 5;
 //        private int chunkOverlap = 100;
         private int topK = 5;
         private double similarityThreshold = 0.0;

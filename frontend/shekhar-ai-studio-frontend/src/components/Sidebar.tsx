@@ -46,6 +46,12 @@ const STATUS_CONFIG: Record<DocumentStatus, { icon: React.ReactNode; color: stri
     dot: 'bg-amber-400 animate-pulse',
     label: 'Processing',
   },
+  CANCELLED: {
+    icon: <X className="w-3 h-3" />,
+    color: 'text-slate-400 bg-slate-400/10 border-slate-400/20',
+    dot: 'bg-slate-400',
+    label: 'Cancelled',
+  },
   UPLOADING: {
     icon: <Clock className="w-3 h-3" />,
     color: 'text-blue-400 bg-blue-400/10 border-blue-400/20',
@@ -81,12 +87,15 @@ const SkeletonDoc: React.FC = () => (
 );
 
 const DocumentItem: React.FC<{ doc: DocumentMetadataDto }> = ({ doc }) => {
-  const { selectedDocumentId, setSelectedDocumentId, deleteDocument } = useDocumentStore();
+  const { selectedDocumentId, setSelectedDocumentId, deleteDocument, cancelDocument } = useDocumentStore();
   const [expanded, setExpanded] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [isCancelling, setIsCancelling] = useState(false);
   const isSelected = selectedDocumentId === doc.id;
+  const isProcessing = doc.status === 'UPLOADING' || doc.status === 'PROCESSING';
 
   const handleDelete = () => {
+    if (isProcessing) return;
     if (confirmDelete) {
       deleteDocument(doc.id);
       setConfirmDelete(false);
@@ -129,10 +138,50 @@ const DocumentItem: React.FC<{ doc: DocumentMetadataDto }> = ({ doc }) => {
           <div className="flex items-center gap-2 mt-1.5 flex-wrap">
             <StatusBadge status={doc.status} />
             <span className="text-[10px] text-slate-500">{formatBytes(doc.fileSize)}</span>
+            {(doc.status === 'UPLOADING' || doc.status === 'PROCESSING') && (
+              <span className="text-[10px] text-slate-400">{doc.progress ?? 0}%</span>
+            )}
           </div>
+          {(doc.status === 'UPLOADING' || doc.status === 'PROCESSING') && (
+            <div
+              className="mt-2 h-1 w-full overflow-hidden rounded-full bg-slate-800"
+              role="progressbar"
+              aria-label={`Indexing ${doc.filename}`}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={doc.progress ?? 0}
+            >
+              <div
+                className="h-full rounded-full bg-blue-400 transition-[width] duration-300"
+                style={{ width: `${Math.max(0, Math.min(100, doc.progress ?? 0))}%` }}
+              />
+            </div>
+          )}
         </div>
 
         <div className="flex items-center gap-0.5 flex-shrink-0 mt-0.5">
+          {isProcessing && (
+            <button
+              type="button"
+              disabled={isCancelling}
+              onClick={async (e) => {
+                e.stopPropagation();
+                setIsCancelling(true);
+                try {
+                  await cancelDocument(doc.id);
+                } finally {
+                  setIsCancelling(false);
+                }
+              }}
+              aria-label={isCancelling ? 'Stopping document indexing' : 'Stop document indexing'}
+              title={isCancelling ? 'Stopping indexing…' : 'Stop indexing'}
+              className="p-1 rounded-lg text-slate-400 transition-colors hover:bg-amber-500/10 hover:text-amber-400 cursor-pointer disabled:cursor-wait focus-visible:ring-2 focus-visible:ring-amber-500"
+            >
+              {isCancelling
+                ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                : <X className="w-3.5 h-3.5" />}
+            </button>
+          )}
           <button
             onClick={(e) => { e.stopPropagation(); setExpanded(!expanded); }}
             aria-label={expanded ? 'Collapse document details' : 'Expand document details'}
@@ -143,13 +192,20 @@ const DocumentItem: React.FC<{ doc: DocumentMetadataDto }> = ({ doc }) => {
               : <ChevronDown className="w-3.5 h-3.5" />}
           </button>
           <button
+            type="button"
+            disabled={isProcessing}
             onClick={(e) => { e.stopPropagation(); handleDelete(); }}
-            aria-label={confirmDelete ? 'Confirm delete document' : 'Delete document'}
+            aria-label={isProcessing
+              ? 'Wait for indexing to finish before deleting this document'
+              : confirmDelete ? 'Confirm delete document' : 'Delete document'}
+            title={isProcessing ? 'Wait for indexing to finish before deleting this document.' : undefined}
             className={clsx(
               'p-1 rounded-lg transition-all text-xs cursor-pointer focus-visible:ring-2 focus-visible:ring-red-500',
-              confirmDelete
-                ? 'bg-red-500/20 text-red-400 px-2 font-medium'
-                : 'hover:bg-red-500/10 hover:text-red-400 text-slate-400'
+              isProcessing
+                ? 'cursor-not-allowed text-slate-600'
+                : confirmDelete
+                  ? 'bg-red-500/20 text-red-400 px-2 font-medium'
+                  : 'hover:bg-red-500/10 hover:text-red-400 text-slate-400'
             )}
           >
             {confirmDelete ? 'Sure?' : <Trash2 className="w-3.5 h-3.5" />}

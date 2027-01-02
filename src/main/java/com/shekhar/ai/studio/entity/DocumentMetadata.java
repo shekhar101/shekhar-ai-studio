@@ -31,6 +31,7 @@ public class DocumentMetadata {
     private Long fileSize;
     private Integer totalPages;
     private Integer totalChunks;
+    private Integer progress;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)

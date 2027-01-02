@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import type { DocumentMetadataDto } from '../types';
 import { documentApi } from '../services/api';
 import toast from 'react-hot-toast';
+import axios from 'axios';
 
 interface DocumentState {
   documents: DocumentMetadataDto[];
@@ -16,8 +17,9 @@ interface DocumentState {
   setIsSidebarOpen: (v: boolean) => void;
   toggleSidebar: () => void;
   setSidebarTab: (tab: 'documents' | 'chats') => void;
-  fetchDocuments: () => Promise<void>;
+  fetchDocuments: (silent?: boolean) => Promise<void>;
   deleteDocument: (id: string) => Promise<void>;
+  cancelDocument: (id: string) => Promise<void>;
   reset: () => void;
 }
 
@@ -39,8 +41,8 @@ export const useDocumentStore = create<DocumentState>((set) => ({
   toggleSidebar: () => set((state) => ({ isSidebarOpen: !state.isSidebarOpen })),
   setSidebarTab: (tab: 'documents' | 'chats') => set({ sidebarTab: tab }),
 
-  fetchDocuments: async () => {
-    set({ isLoadingDocuments: true });
+  fetchDocuments: async (silent = false) => {
+    if (!silent) set({ isLoadingDocuments: true });
     try {
       const resp = await documentApi.getMine();
       if (resp.success) {
@@ -49,7 +51,7 @@ export const useDocumentStore = create<DocumentState>((set) => ({
     } catch (err) {
       console.error('Failed to fetch user documents', err);
     } finally {
-      set({ isLoadingDocuments: false });
+      if (!silent) set({ isLoadingDocuments: false });
     }
   },
 
@@ -61,8 +63,28 @@ export const useDocumentStore = create<DocumentState>((set) => ({
         selectedDocumentId: state.selectedDocumentId === id ? null : state.selectedDocumentId,
       }));
       toast.success('Document deleted successfully');
-    } catch {
-      toast.error('Failed to delete document');
+    } catch (error: unknown) {
+      const message = axios.isAxiosError<{ message?: string }>(error)
+        ? error.response?.data?.message
+        : undefined;
+      toast.error(message ?? 'Failed to delete document');
+    }
+  },
+
+  cancelDocument: async (id: string) => {
+    try {
+      await documentApi.cancel(id);
+      set((state) => ({
+        documents: state.documents.map((document) => document.id === id
+          ? { ...document, status: 'CANCELLED', progress: 0, errorMessage: 'Indexing cancelled by user.' }
+          : document),
+      }));
+      toast.success('Document indexing stopped');
+    } catch (error: unknown) {
+      const message = axios.isAxiosError<{ message?: string }>(error)
+        ? error.response?.data?.message
+        : undefined;
+      toast.error(message ?? 'Failed to stop document indexing');
     }
   },
 

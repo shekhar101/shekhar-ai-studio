@@ -54,6 +54,10 @@ app:
 #    chunk-overlap: 100
     top-k: 5
     similarity-threshold: 0.0
+    # Leave 20% of the 30K Google embedding TPM quota available for chat queries.
+    embedding-tokens-per-minute: 30000
+    embedding-upload-tokens-per-minute: 24000
+    embedding-batch-size: 5
   chat:
     default-model: qwen/qwen4-35b-a3b
     models:

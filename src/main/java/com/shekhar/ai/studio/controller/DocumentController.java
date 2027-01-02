@@ -33,14 +33,14 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class DocumentController {
 
-    private static final long MAX_DOCUMENT_SIZE_BYTES = 1024L * 1024L;
+    private static final long MAX_DOCUMENT_SIZE_BYTES = 5L * 1024L * 1024L;
 
     private final DocumentMetadataService documentService;
 
     @PostMapping(value = "/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @Operation(
             summary = "Upload and index a document(PDF, DOCX, TEXT, MD, CSV)",
-            description = "This api is used to upload and index documents files."
+            description = "Uploads a document and queues indexing in the background."
 
     )
     public ResponseEntity<ApiResponse<DocumentResponseDto>> uploadDocument(
@@ -67,7 +67,7 @@ public class DocumentController {
                         .success(true)
                         .data(documentResponseDto)
                         .timestamp(LocalDateTime.now())
-                        .message("Documents uploaded and indexed successfully")
+                        .message("Document uploaded; indexing is running in the background.")
                         .build());
     }
 
@@ -75,8 +75,8 @@ public class DocumentController {
     // Accept one file for clients using the legacy batch endpoint.
     @PostMapping(value = "/upload-multiple", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @Operation(
-            summary = "Upload and index one document",
-            description = "This endpoint accepts exactly one document up to 1 MB."
+            summary = "Upload one document and queue background indexing",
+            description = "This endpoint accepts exactly one document up to 5 MB."
     )
     public ResponseEntity<ApiResponse<List<DocumentResponseDto>>> uploadMultiple(
             @RequestParam("files")
@@ -95,7 +95,7 @@ public class DocumentController {
                 .body(
                         ApiResponse.<List<DocumentResponseDto>>
                                         builder()
-                                .message("Document uploaded successfully")
+                                .message("Document uploaded; indexing is running in the background.")
                                 .success(true)
                                 .timestamp(LocalDateTime.now())
                                 .data(responseDtos)
@@ -105,7 +105,7 @@ public class DocumentController {
 
     private void validateDocumentSize(MultipartFile file) {
         if (file.getSize() > MAX_DOCUMENT_SIZE_BYTES) {
-            throw new IllegalArgumentException("Document size must be 1 MB or smaller.");
+            throw new IllegalArgumentException("Document size must be 5 MB or smaller.");
         }
     }
 
@@ -185,6 +185,43 @@ public class DocumentController {
                 ApiResponse.<Void>
                                 builder()
                         .message("Document deleted successfully")
+                        .success(true)
+                        .timestamp(LocalDateTime.now())
+                        .data(null)
+                        .build()
+        );
+    }
+
+    @PostMapping("/{id}/cancel")
+    @Operation(summary = "Cancel background indexing for a document")
+    public ResponseEntity<ApiResponse<Void>> cancelDocument(
+            @PathVariable UUID id,
+            Authentication authentication,
+            @RequestHeader(name = GuestWorkspaceService.SESSION_HEADER, required = false) String guestSessionId
+    ) {
+        User user = (User) authentication.getPrincipal();
+        documentService.cancelDocument(id, user, guestSessionId);
+        return ResponseEntity.ok(
+                ApiResponse.<Void>builder()
+                        .message("Document indexing cancelled")
+                        .success(true)
+                        .timestamp(LocalDateTime.now())
+                        .data(null)
+                        .build()
+        );
+    }
+
+    @PostMapping("/cancel-guest-processing")
+    @Operation(summary = "Cancel all active guest document indexing jobs")
+    public ResponseEntity<ApiResponse<Void>> cancelGuestProcessingDocuments(
+            Authentication authentication,
+            @RequestHeader(name = GuestWorkspaceService.SESSION_HEADER, required = false) String guestSessionId
+    ) {
+        User user = (User) authentication.getPrincipal();
+        documentService.cancelGuestProcessingDocuments(user, guestSessionId);
+        return ResponseEntity.ok(
+                ApiResponse.<Void>builder()
+                        .message("Guest document indexing cancelled")
                         .success(true)
                         .timestamp(LocalDateTime.now())
                         .data(null)

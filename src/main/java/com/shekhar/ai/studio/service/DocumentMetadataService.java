@@ -7,6 +7,7 @@ import com.shekhar.ai.studio.entity.DocumentStatus;
 import com.shekhar.ai.studio.entity.User;
 import com.shekhar.ai.studio.exception.DuplicateDocumentException;
 import com.shekhar.ai.studio.exception.DocumentProcessingException;
+import com.shekhar.ai.studio.exception.DocumentProcessingQueueFullException;
 import com.shekhar.ai.studio.exception.ResourceNotFoundException;
 import com.shekhar.ai.studio.repository.DocumentMetadataRepo;
 import jakarta.transaction.Transactional;
@@ -14,7 +15,6 @@ import lombok.RequiredArgsConstructor;
 import org.modelmapper.ModelMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.ai.document.Document;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -37,23 +37,22 @@ public class DocumentMetadataService {
     private static final Logger log = LoggerFactory.getLogger(DocumentMetadataService.class);
 
     private final DocumentMetadataRepo documentMetadataRepo;
-    private final DocumentParserService parserService;
-    private final DocumentIngestionService ingestionService;
     private final ModelMapper modelMapper;
     private final JdbcTemplate jdbcTemplate;
     private final GuestWorkspaceService guestWorkspaceService;
+    private final DocumentProcessingService documentProcessingService;
 
 
     //method to upload and parse document
-    @Transactional
     public DocumentResponseDto uploadAndProcess(MultipartFile file, User user, String guestSessionId) {
-        if (GuestWorkspaceService.isGuest(user)) {
-            return uploadForGuest(file, user, guestSessionId);
-        }
-
+        byte[] fileBytes = readFile(file);
         String fileName = file.getOriginalFilename() != null ? file.getOriginalFilename() : "document";
-        String contentType = file.getContentType() != null ? file.getContentType() : "application/octat-stream";
-        String contentHash = calculateContentHash(file);
+        String contentType = file.getContentType() != null ? file.getContentType() : "application/octet-stream";
+        String contentHash = calculateContentHash(fileBytes);
+
+        if (GuestWorkspaceService.isGuest(user)) {
+            return uploadForGuest(file, user, guestSessionId, fileBytes, fileName, contentType, contentHash);
+        }
 
         if (documentMetadataRepo.existsByUser_IdAndContentHash(user.getId(), contentHash)) {
             throw new DuplicateDocumentException("This document has already been uploaded.");
@@ -68,6 +67,7 @@ public class DocumentMetadataService {
                 .contentHash(contentHash)
                 .status(DocumentStatus.UPLOADING)
                 .fileSize(file.getSize())
+                .progress(0)
                 .createdAt(LocalDateTime.now())
                 .user(user)
                 .build();
@@ -81,46 +81,30 @@ public class DocumentMetadataService {
             }
             throw e;
         }
-        List<Document> parsedDocs = null;
-        int chunksCreated = 0;
-
         try {
-            //parse the file
-            parsedDocs = parserService.parse(file);
-
-            //ingest service
-            chunksCreated = ingestionService.ingest(documentMetadata, parsedDocs);
-        } catch (
-                DocumentProcessingException e
-        ) {
-            log.info("Document metadata deleting due to fail processing");
+            documentProcessingService.enqueueUserDocument(documentMetadata.getId(), fileBytes);
+        } catch (DocumentProcessingQueueFullException e) {
+            documentMetadataRepo.delete(documentMetadata);
+            throw e;
+        } catch (RuntimeException e) {
             documentMetadataRepo.delete(documentMetadata);
             throw e;
         }
 
-
-        //documentMetadata.setTotalChunks(chunksCreated);
-        //save the document metadata
-
-
-        return DocumentResponseDto.builder()
-                .id(documentMetadata.getId())
-                .fileName(documentMetadata.getFilename())
-                .fileSize(documentMetadata.getFileSize())
-                .chunksCreated(chunksCreated)
-                .status(documentMetadata.getStatus())
-                .message("Document successfully processed and indexed.")
-                .userId(user.getId())
-                .build();
-
-
+        return queuedResponse(documentMetadata, user);
     }
 
-    private String calculateContentHash(MultipartFile file) {
+    private byte[] readFile(MultipartFile file) {
         try {
-            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(file.getBytes()));
+            return file.getBytes();
         } catch (IOException e) {
             throw new DocumentProcessingException("Could not read uploaded file for duplicate check.", e);
+        }
+    }
+
+    private String calculateContentHash(byte[] fileBytes) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(fileBytes));
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException("SHA-256 is not available.", e);
         }
@@ -136,10 +120,15 @@ public class DocumentMetadataService {
         return false;
     }
 
-    private DocumentResponseDto uploadForGuest(MultipartFile file, User user, String guestSessionId) {
-        String fileName = file.getOriginalFilename() != null ? file.getOriginalFilename() : "document";
-        String contentType = file.getContentType() != null ? file.getContentType() : "application/octet-stream";
-        String contentHash = calculateContentHash(file);
+    private DocumentResponseDto uploadForGuest(
+            MultipartFile file,
+            User user,
+            String guestSessionId,
+            byte[] fileBytes,
+            String fileName,
+            String contentType,
+            String contentHash
+    ) {
         if (guestWorkspaceService.hasDocumentContent(guestSessionId, contentHash)) {
             throw new DuplicateDocumentException("This document has already been uploaded.");
         }
@@ -152,23 +141,32 @@ public class DocumentMetadataService {
                 .contentHash(contentHash)
                 .fileSize(file.getSize())
                 .status(DocumentStatus.UPLOADING)
+                .progress(0)
                 .createdAt(now)
                 .updatedAt(now)
                 .build();
 
-        List<Document> parsedDocs = parserService.parse(file);
-        List<String> vectorIds = ingestionService.ingestForGuest(
-                metadata, parsedDocs, guestWorkspaceService.vectorStore(guestSessionId));
-        metadata.setUpdatedAt(LocalDateTime.now());
-        guestWorkspaceService.addDocument(guestSessionId, metadata, vectorIds);
+        guestWorkspaceService.addDocument(guestSessionId, metadata, List.of());
+        try {
+            documentProcessingService.enqueueGuestDocument(
+                    guestSessionId, metadata.getId(), fileBytes, fileName, contentType
+            );
+        } catch (DocumentProcessingQueueFullException e) {
+            guestWorkspaceService.deleteDocument(guestSessionId, metadata.getId());
+            throw e;
+        }
+        return queuedResponse(metadata, user);
+    }
 
+    private DocumentResponseDto queuedResponse(DocumentMetadata metadata, User user) {
         return DocumentResponseDto.builder()
                 .id(metadata.getId())
                 .fileName(metadata.getFilename())
                 .fileSize(metadata.getFileSize())
-                .chunksCreated(vectorIds.size())
+                .chunksCreated(null)
                 .status(metadata.getStatus())
-                .message("Document successfully processed and indexed.")
+                .message("Upload received. Document indexing is running in the background.")
+                .userId(user == null ? null : user.getId())
                 .build();
     }
 
@@ -226,15 +224,64 @@ public class DocumentMetadataService {
 
     }
 
+    public void cancelDocument(UUID id, User user, String guestSessionId) {
+        if (GuestWorkspaceService.isGuest(user)) {
+            DocumentMetadata metadata = guestWorkspaceService.requireDocument(guestSessionId, id);
+            ensureProcessing(metadata);
+            documentProcessingService.cancelDocument(id);
+            metadata = guestWorkspaceService.requireDocument(guestSessionId, id);
+            ensureCancellationCanComplete(metadata);
+            markCancelled(metadata);
+            guestWorkspaceService.addDocument(guestSessionId, metadata, List.of());
+            return;
+        }
+
+        DocumentMetadata metadata = documentMetadataRepo.findByIdAndUser(id, user)
+                .orElseThrow(() -> new ResourceNotFoundException("Document with given id not found !!"));
+        ensureProcessing(metadata);
+        documentProcessingService.cancelDocument(id);
+        metadata = documentMetadataRepo.findByIdAndUser(id, user)
+                .orElseThrow(() -> new ResourceNotFoundException("Document with given id not found !!"));
+        ensureCancellationCanComplete(metadata);
+        markCancelled(metadata);
+        jdbcTemplate.update("DELETE FROM vector_store WHERE metadata->>'documentId' = ?", id.toString());
+        documentMetadataRepo.save(metadata);
+    }
+
+    public void cancelGuestProcessingDocuments(User user, String guestSessionId) {
+        if (!GuestWorkspaceService.isGuest(user)) {
+            throw new IllegalArgumentException("This operation is only available for guest sessions.");
+        }
+
+        List<DocumentMetadata> documents = guestWorkspaceService.listDocuments(guestSessionId);
+        for (DocumentMetadata document : documents) {
+            if (document.getStatus() != DocumentStatus.UPLOADING
+                    && document.getStatus() != DocumentStatus.PROCESSING) {
+                continue;
+            }
+
+            documentProcessingService.cancelDocument(document.getId());
+            DocumentMetadata latest = guestWorkspaceService.requireDocument(guestSessionId, document.getId());
+            if (latest.getStatus() == DocumentStatus.UPLOADING || latest.getStatus() == DocumentStatus.PROCESSING) {
+                markCancelled(latest);
+                guestWorkspaceService.addDocument(guestSessionId, latest, List.of());
+            }
+        }
+    }
+
     @Transactional
     public void deleteDocument(UUID id, User user, String guestSessionId) {
         if (GuestWorkspaceService.isGuest(user)) {
+            DocumentMetadata document = guestWorkspaceService.requireDocument(guestSessionId, id);
+            ensureNotProcessing(document);
             guestWorkspaceService.deleteDocument(guestSessionId, id);
             return;
         }
         DocumentMetadata documentMetadata = documentMetadataRepo.findByIdAndUser(id, user)
                 .orElseThrow(() -> new ResourceNotFoundException("Document with given id not found !!"));
+        ensureNotProcessing(documentMetadata);
 
+        documentProcessingService.removeUserJob(id);
 
         documentMetadataRepo.delete(documentMetadata);
         //delete the vector entries
@@ -246,6 +293,30 @@ public class DocumentMetadataService {
         } catch (Exception e) {
             log.warn("cloud not delete vectors from vector store directly: {}", e.getMessage());
         }
+    }
 
+    private void ensureNotProcessing(DocumentMetadata metadata) {
+        if (metadata.getStatus() == DocumentStatus.UPLOADING || metadata.getStatus() == DocumentStatus.PROCESSING) {
+            throw new IllegalArgumentException("Wait for indexing to finish before deleting this document.");
+        }
+    }
+
+    private void ensureProcessing(DocumentMetadata metadata) {
+        if (metadata.getStatus() != DocumentStatus.UPLOADING && metadata.getStatus() != DocumentStatus.PROCESSING) {
+            throw new IllegalArgumentException("Document indexing is no longer in progress.");
+        }
+    }
+
+    private void ensureCancellationCanComplete(DocumentMetadata metadata) {
+        if (metadata.getStatus() != DocumentStatus.UPLOADING && metadata.getStatus() != DocumentStatus.PROCESSING) {
+            throw new IllegalArgumentException("Document indexing has already finished.");
+        }
+    }
+
+    private void markCancelled(DocumentMetadata metadata) {
+        metadata.setStatus(DocumentStatus.CANCELLED);
+        metadata.setErrorMessage("Indexing cancelled by user.");
+        metadata.setProgress(0);
+        metadata.setUpdatedAt(LocalDateTime.now());
     }
 }

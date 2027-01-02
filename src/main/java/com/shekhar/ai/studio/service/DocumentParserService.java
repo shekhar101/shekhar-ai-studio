@@ -15,6 +15,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.Locale;
 
 @Service
 public class DocumentParserService {
@@ -26,28 +27,28 @@ public class DocumentParserService {
         String fileName = file.getOriginalFilename() != null ? file.getOriginalFilename() : "document";
         String contentType = file.getContentType() != null ? file.getContentType().toLowerCase() : "";
 
-        log.info("Parsing document: {}, size: {} bytes, contentType: {}", fileName, file.getSize(), contentType);
-
         try {
+            return parse(file.getBytes(), fileName, contentType);
+        } catch (IOException e) {
+            log.error("Failed to read file bytes {}", fileName, e);
+            throw new DocumentProcessingException("Could not read uploaded file : " + fileName, e);
+        }
+    }
 
-            Resource resource = new ByteArrayResource(file.getBytes()) {
+    public List<Document> parse(byte[] fileBytes, String fileName, String contentType) {
+        contentType = contentType.toLowerCase(Locale.ROOT);
+        log.info("Parsing document: {}, size: {} bytes, contentType: {}", fileName, fileBytes.length, contentType);
+        try {
+            Resource resource = new ByteArrayResource(fileBytes) {
                 @Override
                 public @Nullable String getFilename() {
                     return fileName;
                 }
             };
-
-
             if (fileName.toLowerCase().endsWith(".pdf") || contentType.contains("pdf")) {
                 return parsePdf(resource);
-            } else {
-                return parseGenericFile(resource);
             }
-
-
-        } catch (IOException e) {
-            log.error("Failed to read file bytes {}", fileName, e);
-            throw new DocumentProcessingException("Could not read uploaded file : " + fileName, e);
+            return parseGenericFile(resource);
         } catch (Exception e) {
             log.error("Error during document parsing: {}", fileName, e);
             throw new DocumentProcessingException("Failed to parse document content: " + fileName, e);

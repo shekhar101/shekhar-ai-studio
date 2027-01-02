@@ -764,11 +764,7 @@ const ChatView: React.FC<ChatViewProps> = ({ onUploadClick }) => {
             if (images.length > 0 && !supportsImageAttachments) {
               toast.error('Image attachments are only available with Gemini Helium');
             } else {
-              setSelectedImages((current) => {
-                const availableSlots = Math.max(0, 5 - current.length);
-                if (images.length > availableSlots) toast.error('You can attach up to 5 images');
-                return [...current, ...images.slice(0, availableSlots)];
-              });
+              setSelectedImages((current) => [...current, ...images]);
             }
             if (documents.length > 0) onUploadClick(documents);
             if (unsupportedCount > 0) toast.error('Unsupported files were skipped');

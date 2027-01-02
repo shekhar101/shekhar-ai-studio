@@ -48,7 +48,7 @@ export interface LoginResponse {
   user: UserDto;
 }
 
-export type DocumentStatus = 'UPLOADING' | 'PROCESSING' | 'INDEXED' | 'FAILED';
+export type DocumentStatus = 'UPLOADING' | 'PROCESSING' | 'INDEXED' | 'FAILED' | 'CANCELLED';
 
 export interface DocumentMetadataDto {
   id: string;
@@ -57,6 +57,7 @@ export interface DocumentMetadataDto {
   fileSize: number;
   totalPages: number | null;
   totalChunks: number | null;
+  progress: number | null;
   status: DocumentStatus;
   errorMessage: string | null;
   createdAt: string;

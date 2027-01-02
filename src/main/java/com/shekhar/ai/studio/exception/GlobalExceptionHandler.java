@@ -56,6 +56,18 @@ public class GlobalExceptionHandler {
                         .build());
     }
 
+    @ExceptionHandler(DocumentProcessingQueueFullException.class)
+    public ResponseEntity<ApiResponse<Object>> handleDocumentQueueFull(DocumentProcessingQueueFullException ex) {
+        logger.warn("Document processing queue is full");
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .body(ApiResponse.builder()
+                        .success(false)
+                        .message(ex.getMessage())
+                        .data(null)
+                        .timestamp(LocalDateTime.now())
+                        .build());
+    }
+
     @ExceptionHandler(MaxUploadSizeExceededException.class)
     public ResponseEntity<ApiResponse<Object>> handleMaxSize(MaxUploadSizeExceededException ex) {
         logger.warn("File size limit exceeded: {}", ex.getMessage());

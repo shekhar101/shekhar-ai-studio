@@ -32,7 +32,7 @@ import java.time.LocalDateTime;
 import java.time.DateTimeException;
 import java.time.LocalDate;
 import java.time.ZoneId;
-import java.util.Collections;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -49,6 +49,7 @@ public class RagService {
 
     private final ConversationRepository conversationRepository;
     private final GuestWorkspaceService guestWorkspaceService;
+    private final EmbeddingQuotaLimiter embeddingQuotaLimiter;
 
 
     private void ensureConversationExists(
@@ -163,10 +164,6 @@ public class RagService {
         if (files == null || files.length == 0) {
             throw new IllegalArgumentException("At least one image is required");
         }
-        if (files.length > 5) {
-            throw new IllegalArgumentException("A maximum of 5 images can be attached");
-        }
-
         ChatClient chatClient = chatModelRouter.getClient(model);
         String resolvedConversationId = conversationId != null ? conversationId : UUID.randomUUID().toString();
         ensureConversationExists(resolvedConversationId, user, question, guestSessionId);
@@ -382,6 +379,16 @@ public class RagService {
             searchRequestBuilder.filterExpression(b.eq("userId", user.getId().toString()).build());
         }
 
+        try {
+            int estimatedQueryTokens = Math.max(
+                    1,
+                    (query.getBytes(StandardCharsets.UTF_8).length + 2) / 3
+            );
+            embeddingQuotaLimiter.acquireQueryTokens(estimatedQueryTokens);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Interrupted while waiting for embedding quota.", e);
+        }
 
         try {
             List<Document> documents = targetVectorStore.similaritySearch(searchRequestBuilder.build());
@@ -389,7 +396,7 @@ public class RagService {
             return documents;
         } catch (Exception e) {
             log.error("Similarity search failed for query: '{}'", query, e);
-            return Collections.emptyList();
+            throw new DocumentProcessingException("Failed to retrieve relevant document embeddings.", e);
         }
 
 

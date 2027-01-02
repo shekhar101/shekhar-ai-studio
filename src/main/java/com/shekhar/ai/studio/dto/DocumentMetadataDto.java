@@ -21,6 +21,7 @@ public class DocumentMetadataDto {
     private  Long fileSize;
     private Integer totalPages;
     private  Integer totalChunks;
+    private Integer progress;
     private DocumentStatus status;
     private  String errorMessage;
     private LocalDateTime createdAt;

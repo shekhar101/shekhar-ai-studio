@@ -1,11 +1,13 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
+import toast from 'react-hot-toast';
 import { FileText, MessageSquare, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { useDocumentStore } from './store/documentStore';
 import { useConversationStore } from './store/conversationStore';
 import { useAuthStore } from './store/authStore';
 import { authEnabled } from './config/auth';
+import { documentApi } from './services/api';
 import Navbar from './components/Navbar';
 import Sidebar from './components/Sidebar';
 import ChatView from './components/ChatView';
@@ -17,6 +19,12 @@ import ProtectedRoute from './components/ProtectedRoute';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import Login from './pages/Login';
 import Register from './pages/Register';
+import type { DocumentStatus } from './types';
+
+function isPageReload(): boolean {
+  const navigation = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
+  return navigation?.type === 'reload';
+}
 
 const Dashboard: React.FC = () => {
   const {
@@ -41,6 +49,8 @@ const Dashboard: React.FC = () => {
   const isGuest = useAuthStore((state) => state.isGuest);
   const [isUploadOpen, setIsUploadOpen] = useState(false);
   const [uploadFiles, setUploadFiles] = useState<File[]>([]);
+  const previousDocumentStatuses = useRef(new Map<string, DocumentStatus>());
+  const guestReloadCleanupStarted = useRef(false);
 
   const openUploadDialog = (files: File[] = []) => {
     setUploadFiles(files);
@@ -52,12 +62,66 @@ const Dashboard: React.FC = () => {
     setUploadFiles([]);
   };
 
+  const markUploadQueued = (documentId: string) => {
+    previousDocumentStatuses.current.set(documentId, 'UPLOADING');
+  };
+
   useEffect(() => {
     if (user && (!authEnabled || token || isGuest)) {
-      fetchDocuments();
+      const shouldCleanGuestDocuments = isGuest && isPageReload() && !guestReloadCleanupStarted.current;
+      if (shouldCleanGuestDocuments) guestReloadCleanupStarted.current = true;
+
+      const loadDocuments = async () => {
+        await fetchDocuments();
+        if (!shouldCleanGuestDocuments) return;
+
+        try {
+          await documentApi.cancelGuestProcessing();
+          await fetchDocuments(true);
+        } catch (error: unknown) {
+          console.error('Could not stop guest document indexing after reload', error);
+          const message = error instanceof Error ? error.message : 'Could not stop indexing';
+          toast.error(`Could not stop guest indexing: ${message}`);
+        }
+      };
+
+      void loadDocuments();
       loadChats();
     }
   }, [token, user, isGuest, fetchDocuments, loadChats]);
+
+  useEffect(() => {
+    if (!isGuest) return;
+    const cancelGuestProcessing = () => documentApi.cancelGuestProcessingOnUnload();
+    window.addEventListener('pagehide', cancelGuestProcessing);
+    return () => window.removeEventListener('pagehide', cancelGuestProcessing);
+  }, [isGuest]);
+
+  const hasDocumentsProcessing = documents.some(
+    (document) => document.status === 'UPLOADING' || document.status === 'PROCESSING'
+  );
+
+  useEffect(() => {
+    if (!hasDocumentsProcessing) return;
+    const interval = window.setInterval(() => void fetchDocuments(true), 2500);
+    return () => window.clearInterval(interval);
+  }, [fetchDocuments, hasDocumentsProcessing]);
+
+  useEffect(() => {
+    const previousStatuses = previousDocumentStatuses.current;
+    for (const document of documents) {
+      const previousStatus = previousStatuses.get(document.id);
+      if ((previousStatus === 'UPLOADING' || previousStatus === 'PROCESSING') && document.status === 'INDEXED') {
+        toast.success(`${document.filename} is ready to use in chat`);
+      } else if (
+        (previousStatus === 'UPLOADING' || previousStatus === 'PROCESSING')
+        && document.status === 'FAILED'
+      ) {
+        toast.error(`${document.filename} could not be indexed`);
+      }
+      previousStatuses.set(document.id, document.status);
+    }
+  }, [documents]);
 
   useEffect(() => {
     const mobileViewport = window.matchMedia('(max-width: 767px)');
@@ -153,7 +217,12 @@ const Dashboard: React.FC = () => {
         </div>
       </div>
 
-      <UploadDialog isOpen={isUploadOpen} onClose={closeUploadDialog} initialFiles={uploadFiles} />
+      <UploadDialog
+        isOpen={isUploadOpen}
+        onClose={closeUploadDialog}
+        onUploadQueued={markUploadQueued}
+        initialFiles={uploadFiles}
+      />
     </div>
   );
 };

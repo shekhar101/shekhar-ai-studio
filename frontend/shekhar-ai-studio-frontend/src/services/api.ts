@@ -54,11 +54,16 @@ api.interceptors.response.use(
 
 // Document APIs
 export const documentApi = {
-  upload: async (file: File, onProgress?: (pct: number) => void): Promise<ApiResponse<DocumentResponseDto>> => {
+  upload: async (
+    file: File,
+    onProgress?: (pct: number) => void,
+    signal?: AbortSignal
+  ): Promise<ApiResponse<DocumentResponseDto>> => {
     const formData = new FormData();
     formData.append('file', file);
     const { data } = await api.post<ApiResponse<DocumentResponseDto>>('/documents/upload', formData, {
       headers: { 'Content-Type': 'multipart/form-data' },
+      signal,
       onUploadProgress: (e) => {
         if (e.total && onProgress) {
           onProgress(Math.round((e.loaded / e.total) * 100));
@@ -102,6 +107,30 @@ export const documentApi = {
   delete: async (id: string): Promise<ApiResponse<void>> => {
     const { data } = await api.delete<ApiResponse<void>>(`/documents/${id}`);
     return data;
+  },
+
+  cancel: async (id: string): Promise<ApiResponse<void>> => {
+    const { data } = await api.post<ApiResponse<void>>(`/documents/${id}/cancel`);
+    return data;
+  },
+
+  cancelGuestProcessing: async (): Promise<ApiResponse<void>> => {
+    const { data } = await api.post<ApiResponse<void>>('/documents/cancel-guest-processing');
+    return data;
+  },
+
+  cancelGuestProcessingOnUnload: (): void => {
+    void fetch(`${API_BASE_URL}/documents/cancel-guest-processing`, {
+      method: 'POST',
+      headers: { 'X-Guest-Session': getGuestSessionId() },
+      keepalive: true,
+    }).then((response) => {
+      if (!response.ok) {
+        console.error(`Could not cancel guest indexing on page unload: ${response.status}`);
+      }
+    }).catch((error: unknown) => {
+      console.error('Could not send guest indexing cancellation on page unload', error);
+    });
   },
 };
 

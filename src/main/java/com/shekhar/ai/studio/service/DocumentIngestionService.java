@@ -18,6 +18,12 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.time.LocalDateTime;
+import java.nio.charset.StandardCharsets;
+import java.util.UUID;
+import java.util.concurrent.CancellationException;
+import java.util.function.BooleanSupplier;
+import java.util.function.IntConsumer;
 
 @Service
 @RequiredArgsConstructor
@@ -28,13 +34,42 @@ public class DocumentIngestionService {
     private  final VectorStore vectorStore;
     private final DocumentMetadataRepo documentMetadataRepo;
     private final AppProperties appProperties;
+    private final EmbeddingQuotaLimiter embeddingQuotaLimiter;
 
     public int ingest(DocumentMetadata metadata, List<Document> parsedDocs) {
-        return ingest(metadata, parsedDocs, vectorStore, true).size();
+        return ingest(metadata, parsedDocs, vectorStore, true, 0, ignored -> {}, () -> false).size();
+    }
+
+    public int ingestResumable(
+            DocumentMetadata metadata,
+            List<Document> parsedDocs,
+            int nextChunkIndex,
+            IntConsumer checkpoint
+    ) {
+        return ingestResumable(metadata, parsedDocs, nextChunkIndex, checkpoint, () -> false);
+    }
+
+    public int ingestResumable(
+            DocumentMetadata metadata,
+            List<Document> parsedDocs,
+            int nextChunkIndex,
+            IntConsumer checkpoint,
+            BooleanSupplier cancellationRequested
+    ) {
+        return ingest(metadata, parsedDocs, vectorStore, true, nextChunkIndex, checkpoint, cancellationRequested).size();
     }
 
     public List<String> ingestForGuest(DocumentMetadata metadata, List<Document> parsedDocs, VectorStore sessionVectorStore) {
-        return ingest(metadata, parsedDocs, sessionVectorStore, false)
+        return ingestForGuest(metadata, parsedDocs, sessionVectorStore, () -> false);
+    }
+
+    public List<String> ingestForGuest(
+            DocumentMetadata metadata,
+            List<Document> parsedDocs,
+            VectorStore sessionVectorStore,
+            BooleanSupplier cancellationRequested
+    ) {
+        return ingest(metadata, parsedDocs, sessionVectorStore, false, 0, ignored -> {}, cancellationRequested)
                 .stream()
                 .map(Document::getId)
                 .toList();
@@ -44,16 +79,22 @@ public class DocumentIngestionService {
             DocumentMetadata metadata,
             List<Document> parsedDocs,
             VectorStore targetVectorStore,
-            boolean persistMetadata
+            boolean persistMetadata,
+            int nextChunkIndex,
+            IntConsumer checkpoint,
+            BooleanSupplier cancellationRequested
     ) {
         log.info("Ingesting document [id={}, name={}, pages={}]", metadata.getId(),metadata.getFilename(), metadata.getFileSize());
 
+        List<Document> enrichedChunks = List.of();
         try{
+            checkCancellation(cancellationRequested);
 
             metadata.setStatus(DocumentStatus.PROCESSING);
             metadata.setTotalPages(parsedDocs.size());
-
-            //1. Text chunking using TokenTextSplitter
+            if (nextChunkIndex == 0) {
+                metadata.setProgress(5);
+            }
 
             TokenTextSplitter tokenTextSplitter= TokenTextSplitter.builder()
                     .withChunkSize(appProperties.getRag().getChunkSize())
@@ -68,6 +109,7 @@ public class DocumentIngestionService {
             if(chunks.isEmpty()){
                 metadata.setStatus(DocumentStatus.FAILED);
                 metadata.setErrorMessage("Document appears to be empty or unscannable");
+                metadata.setProgress(0);
                 if (persistMetadata) {
                     documentMetadataRepo.save(metadata);
                 }
@@ -76,7 +118,7 @@ public class DocumentIngestionService {
 
 
 //            2. Meta data enrichment on each chunk
-            List<Document> enrichedChunks = new ArrayList<>();
+            enrichedChunks = new ArrayList<>();
             for (int i = 0; i < chunks.size(); i++){
                 Document chunk = chunks.get(i);
                 Map<String, Object> enrichedMetadata = new HashMap<>(chunk.getMetadata());
@@ -98,18 +140,60 @@ public class DocumentIngestionService {
                 if (pageNumber != null) {
                     enrichedMetadata.put("pageNumber", pageNumber);
                 }
-                Document enrichedDoc = new Document(chunk.getText(), enrichedMetadata);
+                String vectorId = UUID.nameUUIDFromBytes(
+                        (metadata.getId() + ":" + i).getBytes(StandardCharsets.UTF_8)
+                ).toString();
+                Document enrichedDoc = new Document(vectorId, chunk.getText(), enrichedMetadata);
                 enrichedChunks.add(enrichedDoc);
             }
 
+            metadata.setTotalChunks(enrichedChunks.size());
+            if (nextChunkIndex < 0 || nextChunkIndex > enrichedChunks.size()) {
+                throw new IllegalArgumentException("Saved document indexing checkpoint is invalid");
+            }
+            metadata.setProgress(10 + (90 * nextChunkIndex / enrichedChunks.size()));
+            if (persistMetadata) {
+                documentMetadataRepo.save(metadata);
+            }
 
-//            3. write chunks and embedding to pg vector
+            int chunkTokenBudget = appProperties.getRag().getChunkSize();
+            if (chunkTokenBudget <= 0 || appProperties.getRag().getEmbeddingBatchSize() <= 0) {
+                throw new IllegalArgumentException("Embedding chunk and batch sizes must be positive");
+            }
+            int maxChunksPerBatch = Math.min(
+                    appProperties.getRag().getEmbeddingBatchSize(),
+                    appProperties.getRag().getEmbeddingUploadTokensPerMinute() / chunkTokenBudget
+            );
+            if (maxChunksPerBatch < 1) {
+                throw new IllegalArgumentException(
+                        "Embedding tokens-per-minute must be at least the configured chunk size"
+                );
+            }
+
             log.info("Writing {} vector chunks to PgVectorStore for document: {}", enrichedChunks.size(), metadata.getFilename());
-            targetVectorStore.add(enrichedChunks);
+            for (int start = nextChunkIndex; start < enrichedChunks.size(); start += maxChunksPerBatch) {
+                checkCancellation(cancellationRequested);
+                int end = Math.min(start + maxChunksPerBatch, enrichedChunks.size());
+                int estimatedTokens = (end - start) * chunkTokenBudget;
+                embeddingQuotaLimiter.acquireDocumentTokens(estimatedTokens);
+                checkCancellation(cancellationRequested);
+                targetVectorStore.add(enrichedChunks.subList(start, end));
+                checkCancellation(cancellationRequested);
 
-//            4. Update document status to index
+                int progress = 10 + (90 * end / enrichedChunks.size());
+                metadata.setProgress(progress);
+                metadata.setUpdatedAt(LocalDateTime.now());
+                if (persistMetadata) {
+                    documentMetadataRepo.save(metadata);
+                }
+                checkpoint.accept(end);
+            }
+
+            checkCancellation(cancellationRequested);
             metadata.setStatus(DocumentStatus.INDEXED);
             metadata.setTotalChunks(enrichedChunks.size());
+            metadata.setProgress(100);
+            metadata.setUpdatedAt(LocalDateTime.now());
             metadata.setErrorMessage(null);
             if (persistMetadata) {
                 documentMetadataRepo.save(metadata);
@@ -117,17 +201,38 @@ public class DocumentIngestionService {
             log.info("Successfully indexed document [id={}, name={}, chunks={}]", metadata.getId(), metadata.getFilename(), enrichedChunks.size());
 
             return enrichedChunks;
+        } catch (CancellationException ex) {
+            removeIndexedChunks(targetVectorStore, enrichedChunks);
+            throw ex;
         }catch (Exception ex){
+            if (ex instanceof InterruptedException) {
+                Thread.currentThread().interrupt();
+            }
+            if (cancellationRequested.getAsBoolean() || Thread.currentThread().isInterrupted()) {
+                removeIndexedChunks(targetVectorStore, enrichedChunks);
+                throw new CancellationException("Document indexing cancelled.");
+            }
             log.error("Failed to ingest document into vector store: {}", metadata.getFilename(), ex);
             metadata.setStatus(DocumentStatus.FAILED);
             metadata.setErrorMessage(ex.getMessage());
+            metadata.setProgress(0);
+            metadata.setUpdatedAt(LocalDateTime.now());
             if (persistMetadata) {
                 documentMetadataRepo.save(metadata);
             }
             throw new DocumentProcessingException("Failed to index document: " + ex.getMessage(), ex);
         }
+    }
 
+    private void checkCancellation(BooleanSupplier cancellationRequested) {
+        if (cancellationRequested.getAsBoolean() || Thread.currentThread().isInterrupted()) {
+            throw new CancellationException("Document indexing cancelled.");
+        }
+    }
 
-
+    private void removeIndexedChunks(VectorStore targetVectorStore, List<Document> chunks) {
+        if (!chunks.isEmpty()) {
+            targetVectorStore.delete(chunks.stream().map(Document::getId).toList());
+        }
     }
 }

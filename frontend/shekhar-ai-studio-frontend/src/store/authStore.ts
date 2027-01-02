@@ -5,7 +5,12 @@ import { authApi } from '../services/authApi';
 import { useDocumentStore } from './documentStore';
 import { useConversationStore } from './conversationStore';
 import { authEnabled, guestUser } from '../config/auth';
-import { getGuestSessionId, resetGuestSessionId } from '../services/guestSession';
+import {
+  getGuestSessionId,
+  isGuestSessionActive,
+  resetGuestSessionId,
+  setGuestSessionActive,
+} from '../services/guestSession';
 
 interface AuthState {
   user: UserDto | null;
@@ -23,13 +28,15 @@ export const useAuthStore = create<AuthState>()(
     (set) => ({
       user: guestUser,
       token: null,
-      isGuest: !authEnabled,
+      isGuest: !authEnabled || isGuestSessionActive(),
       isLoading: false,
 
       login: async (username: string, password: string) => {
         set({ isLoading: true });
         try {
           const response = await authApi.login({ username, password });
+          setGuestSessionActive(false);
+          resetGuestSessionId();
           set({
             user: response.user,
             token: response.accessToken,
@@ -55,8 +62,8 @@ export const useAuthStore = create<AuthState>()(
       },
 
       continueAsGuest: () => {
-        resetGuestSessionId();
         getGuestSessionId();
+        setGuestSessionActive(true);
         useDocumentStore.getState().reset();
         useConversationStore.getState().reset();
         set({ user: guestUser, token: null, isGuest: true, isLoading: false });
@@ -79,6 +86,7 @@ export const useAuthStore = create<AuthState>()(
 
         // Reset stores
         resetGuestSessionId();
+        setGuestSessionActive(!authEnabled);
         useDocumentStore.getState().reset();
         useConversationStore.getState().reset();
 
