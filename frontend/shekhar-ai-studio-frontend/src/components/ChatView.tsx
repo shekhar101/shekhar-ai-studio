@@ -41,30 +41,6 @@ const PROMPT_TEMPLATES = [
       { label: 'Action Items', prompt: 'List all action items, tasks, and next steps mentioned in this document.' },
     ],
   },
-  {
-    category: 'Legal & Compliance',
-    icon: '⚖️',
-    gradient: 'from-cyan-500/15 to-blue-500/15',
-    border: 'border-cyan-500/25',
-    accent: 'text-cyan-400',
-    templates: [
-      { label: 'Key Clauses', prompt: 'What are the most important clauses and provisions in this document?' },
-      { label: 'Obligations', prompt: 'What obligations and responsibilities are defined in this document?' },
-      { label: 'Risk Analysis', prompt: 'Identify potential risks, liabilities, and red flags in this document.' },
-    ],
-  },
-  {
-    category: 'Analysis',
-    icon: '🔍',
-    gradient: 'from-emerald-500/15 to-teal-500/15',
-    border: 'border-emerald-500/25',
-    accent: 'text-emerald-400',
-    templates: [
-      { label: 'Data Points', prompt: 'Extract all key data points, statistics, and metrics from this document.' },
-      { label: 'Definitions', prompt: 'List and explain all key terms and definitions used in this document.' },
-      { label: 'Timeline', prompt: 'Create a chronological timeline of all events and dates mentioned.' },
-    ],
-  },
 ];
 
 /* ─── Prism token-to-React renderer (safe, no dangerouslySetInnerHTML) ─── */

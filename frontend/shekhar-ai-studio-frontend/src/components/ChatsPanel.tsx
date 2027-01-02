@@ -217,12 +217,13 @@ export const ChatsPanel: React.FC = () => {
     deleteChat,
     renameChat,
   } = useConversationStore();
-  const { setActiveTab } = useDocumentStore();
+  const { setActiveTab, setIsSidebarOpen } = useDocumentStore();
   const [searchQuery, setSearchQuery] = useState('');
 
   const handleNewChat = () => {
     newChat();
     setActiveTab('chat');
+    setIsSidebarOpen(false);
   };
 
   const handleSelectChat = (id: string) => {

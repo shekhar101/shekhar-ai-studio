@@ -50,7 +50,7 @@ spring:
 #app configurations
 app:
   rag:
-    chunk-size: 700
+    chunk-size: 1000
 #    chunk-overlap: 100
     top-k: 5
     similarity-threshold: 0.0

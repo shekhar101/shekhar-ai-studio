@@ -33,6 +33,7 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class DocumentController {
 
+    private static final long MAX_DOCUMENT_SIZE_BYTES = 1024L * 1024L;
 
     private final DocumentMetadataService documentService;
 
@@ -49,6 +50,7 @@ public class DocumentController {
 
     ) {
 
+        validateDocumentSize(file);
         log.info("document uploading started:");
         User user = (User) authentication.getPrincipal();
 //        System.out.println(user.getUsername());
@@ -70,11 +72,11 @@ public class DocumentController {
     }
 
 
-    //    api to upload multiple documents
+    // Accept one file for clients using the legacy batch endpoint.
     @PostMapping(value = "/upload-multiple", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @Operation(
-            summary = "Upload and index multiple documents simultaneously",
-            description = "This api is used to upload and index multiple documents."
+            summary = "Upload and index one document",
+            description = "This endpoint accepts exactly one document up to 1 MB."
     )
     public ResponseEntity<ApiResponse<List<DocumentResponseDto>>> uploadMultiple(
             @RequestParam("files")
@@ -83,6 +85,10 @@ public class DocumentController {
             @RequestHeader(name = GuestWorkspaceService.SESSION_HEADER, required = false) String guestSessionId
     ) {
 
+        if (files.size() != 1) {
+            throw new IllegalArgumentException("Upload exactly one file at a time.");
+        }
+        validateDocumentSize(files.get(0));
         User user=(User)authentication.getPrincipal();
         List<DocumentResponseDto> responseDtos = documentService.uploadMultipleDocuments(files,user,guestSessionId);
         return ResponseEntity.status(HttpStatus.CREATED)
@@ -95,6 +101,12 @@ public class DocumentController {
                                 .data(responseDtos)
                                 .build()
                 );
+    }
+
+    private void validateDocumentSize(MultipartFile file) {
+        if (file.getSize() > MAX_DOCUMENT_SIZE_BYTES) {
+            throw new IllegalArgumentException("Document size must be 1 MB or smaller.");
+        }
     }
 
 
