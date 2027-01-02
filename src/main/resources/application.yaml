@@ -5,6 +5,9 @@ spring:
     name: shekhar-ai-studio
 server:
   port: ${PORT:8081}
+  tomcat:
+    max-connections: 200
+    accept-count: 100
 app:
   auth:
     enabled: ${AUTH_ENABLED:true}
