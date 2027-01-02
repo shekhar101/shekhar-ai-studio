@@ -85,7 +85,7 @@ public class ChatModelRouter {
                 .temperature(0.5)
                 .maxTokens(1024)
                 .timeout(Duration.ofMinutes(3))
-                .extraBody(Map.of("chat_template_kwargs", Map.of("enable_thinking", true)))
+                .extraBody(Map.of("chat_template_kwargs", Map.of("enable_thinking", false)))
                 .build();
 
         return OpenAiChatModel.builder()
