@@ -55,6 +55,7 @@ public class SecurityConfig {
                             "/swagger-ui/**",
                             "/swagger-ui.html"
                     ).permitAll();
+                    auth.requestMatchers("/api/v1/health").permitAll();
                     auth.requestMatchers("/api/v1/admin/**").hasRole(Role.ADMIN.toString());
                     if (authEnabled) {
                         auth.requestMatchers("/api/v1/**")
