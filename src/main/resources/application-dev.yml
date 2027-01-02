@@ -63,21 +63,16 @@ app:
         provider: openai
         model: gpt-4o-mini
         api-key: ${OPENAI_API_KEY:}
-      - id: anthropic/claude-haiku-4-5
-        name: Claude Haiku 4.5
-        provider: anthropic
-        model: claude-haiku-4-5
-        api-key: ${ANTHROPIC_API_KEY:}
       - id: qwen/qwen4-35b-a3b
         name: Qwen4 35B A3B
         provider: nvidia
         model: qwen/qwen4-35b-a3b
         api-key: ${NVIDIA_API_KEY:}
-      - id: openrouter/free
-        name: OpenRouter Free
-        provider: openrouter
-        model: openrouter/free
-        api-key: ${OPENROUTER_API_KEY:}
+      - id: groq/openai-gpt-oss-20b
+        name: Groq GPT OSS 20B
+        provider: groq
+        model: openai/gpt-oss-20b
+        api-key: ${GROQ_API_KEY:}
   cors:
     allowed-origins: "*"
     allowed-methods: GET,POST,PUT,DELETE,OPTIONS

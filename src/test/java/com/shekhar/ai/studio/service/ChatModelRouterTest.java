@@ -2,6 +2,7 @@ package com.shekhar.ai.studio.service;
 
 import com.shekhar.ai.studio.config.AppProperties;
 import org.junit.jupiter.api.Test;
+import org.springframework.web.client.RestClient;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -11,7 +12,7 @@ class ChatModelRouterTest {
 
     @Test
     void requiresTheSelectedModelsProviderKey() {
-        ChatModelRouter router = new ChatModelRouter(new AppProperties(), null);
+        ChatModelRouter router = router();
 
         IllegalArgumentException error = assertThrows(
                 IllegalArgumentException.class,
@@ -23,14 +24,14 @@ class ChatModelRouterTest {
 
     @Test
     void rejectsModelsThatAreNotConfigured() {
-        ChatModelRouter router = new ChatModelRouter(new AppProperties(), null);
+        ChatModelRouter router = router();
 
         assertThrows(IllegalArgumentException.class, () -> router.getClient("unconfigured/model"));
     }
 
     @Test
     void requiresNvidiaApiKeyForQwenModel() {
-        ChatModelRouter router = new ChatModelRouter(new AppProperties(), null);
+        ChatModelRouter router = router();
 
         IllegalArgumentException error = assertThrows(
                 IllegalArgumentException.class,
@@ -50,5 +51,13 @@ class ChatModelRouterTest {
 
         assertEquals("qwen/qwen4-35b-a3b", chat.getDefaultModel());
         assertEquals("qwen/qwen4-35b-a3b", option.getModel());
+    }
+
+    private ChatModelRouter router() {
+        return new ChatModelRouter(
+                new AppProperties(),
+                null,
+                new WebSearchTool(RestClient.builder(), "")
+        );
     }
 }

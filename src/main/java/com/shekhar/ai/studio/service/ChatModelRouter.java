@@ -5,8 +5,6 @@ import com.google.genai.types.HttpOptions;
 import com.shekhar.ai.studio.config.AppProperties;
 import com.shekhar.ai.studio.config.ProjectConfig;
 import lombok.RequiredArgsConstructor;
-import org.springframework.ai.anthropic.AnthropicChatModel;
-import org.springframework.ai.anthropic.AnthropicChatOptions;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.client.advisor.MessageChatMemoryAdvisor;
 import org.springframework.ai.chat.memory.ChatMemory;
@@ -28,11 +26,12 @@ import java.util.concurrent.ConcurrentMap;
 @RequiredArgsConstructor
 public class ChatModelRouter {
 
-    private static final String OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1";
+    private static final String GROQ_BASE_URL = "https://api.groq.com/openai/v1";
     private static final String NVIDIA_BASE_URL = "https://integrate.api.nvidia.com/v1";
 
     private final AppProperties appProperties;
     private final ChatMemory chatMemory;
+    private final WebSearchTool webSearchTool;
     private final ConcurrentMap<String, ChatClient> clients = new ConcurrentHashMap<>();
 
     public ChatClient getClient(String requestedModel) {
@@ -57,22 +56,19 @@ public class ChatModelRouter {
         String provider = option.getProvider().toLowerCase(Locale.ROOT);
         ChatModel model = switch (provider) {
             case "openai" -> openAiModel(option, "https://api.openai.com/v1");
-            case "openrouter" -> openAiModel(option, OPENROUTER_BASE_URL);
+            case "groq" -> openAiModel(option, GROQ_BASE_URL);
             case "nvidia" -> nvidiaModel(option);
-            case "anthropic" -> AnthropicChatModel.builder()
-                    .options(AnthropicChatOptions.builder()
-                            .apiKey(option.getApiKey())
-                            .model(option.getModel())
-                            .build())
-                    .build();
             case "google" -> googleModel(option);
             default -> throw new IllegalArgumentException("Unsupported chat provider: " + option.getProvider());
         };
 
-        return ChatClient.builder(model)
+        ChatClient.Builder clientBuilder = ChatClient.builder(model)
                 .defaultSystem(ProjectConfig.CHAT_SYSTEM_PROMPT)
-                .defaultAdvisors(MessageChatMemoryAdvisor.builder(chatMemory).build())
-                .build();
+                .defaultAdvisors(MessageChatMemoryAdvisor.builder(chatMemory).build());
+        if (webSearchTool.isEnabled()) {
+            clientBuilder.defaultTools(webSearchTool);
+        }
+        return clientBuilder.build();
     }
 
     private ChatModel openAiModel(AppProperties.ModelOption option, String baseUrl) {
