@@ -13,7 +13,15 @@ import AiIcon from './AiIcon';
 interface NavbarProps {}
 
 const Navbar: React.FC<NavbarProps> = () => {
-  const { activeTab, setActiveTab, isSidebarOpen, toggleSidebar, setIsSidebarOpen, documents, selectedDocumentId } = useDocumentStore();
+  const {
+    activeTab,
+    setActiveTab,
+    isSidebarOpen,
+    toggleSidebar,
+    setIsSidebarOpen,
+    documents,
+    selectedDocumentId,
+  } = useDocumentStore();
   const { user, logout, isGuest } = useAuthStore();
   const navigate = useNavigate();
 

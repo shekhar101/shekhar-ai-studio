@@ -21,10 +21,10 @@ import Register from './pages/Register';
 const Dashboard: React.FC = () => {
   const {
     activeTab,
+    setActiveTab,
     documents,
     isLoadingDocuments,
     fetchDocuments,
-    setActiveTab,
     isSidebarOpen,
     setIsSidebarOpen,
     toggleSidebar,
@@ -73,71 +73,69 @@ const Dashboard: React.FC = () => {
 
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
         <section
-          aria-label="Workspace overview"
-          className="grid flex-shrink-0 grid-cols-2 gap-2 border-b border-slate-800/80 bg-slate-950/35 px-3 py-2 sm:gap-3 sm:px-6"
+          aria-label="Sidebar views"
+          className="flex flex-shrink-0 items-center justify-between gap-2 border-b border-slate-800/80 bg-slate-950/35 px-3 py-2 sm:px-6"
         >
-          <div className="flex min-w-0 items-stretch gap-2">
-            <button
-              type="button"
-              onClick={toggleSidebar}
-              aria-label={isSidebarOpen ? 'Close sidebar' : 'Open sidebar'}
-              title={isSidebarOpen ? 'Close sidebar' : 'Open sidebar'}
-              className="flex w-10 flex-shrink-0 items-center justify-center rounded-xl border border-slate-800 bg-slate-900/70 text-slate-400 transition-colors hover:border-blue-500/50 hover:bg-slate-900 hover:text-blue-400 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
-            >
-              {isSidebarOpen
-                ? <PanelLeftClose className="h-4 w-4" />
-                : <PanelLeftOpen className="h-4 w-4" />}
-            </button>
+          <button
+            type="button"
+            onClick={toggleSidebar}
+            aria-label={isSidebarOpen ? 'Close sidebar' : 'Open sidebar'}
+            title={isSidebarOpen ? 'Close sidebar' : 'Open sidebar'}
+            className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl border border-slate-800 bg-slate-900/70 text-slate-400 transition-colors hover:border-blue-500/50 hover:bg-slate-900 hover:text-blue-400 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+          >
+            {isSidebarOpen
+              ? <PanelLeftClose className="h-4 w-4" />
+              : <PanelLeftOpen className="h-4 w-4" />}
+          </button>
+          <div className="flex min-w-0 items-center gap-0.5 rounded-xl border border-slate-700/80 bg-slate-950/70 p-1 shadow-inner shadow-black/10">
+            <div role="tablist" aria-label="Sidebar views" className="flex items-center gap-0.5">
             <button
               type="button"
               onClick={() => {
                 setActiveTab('chat');
-                if (isSidebarOpen && sidebarTab === 'chats') {
-                  setIsSidebarOpen(false);
-                } else {
-                  setSidebarTab('chats');
-                  setIsSidebarOpen(true);
-                }
+                setSidebarTab('chats');
+                setIsSidebarOpen(true);
               }}
-              aria-label="Open active chats"
-              className="flex min-w-0 flex-1 items-center gap-3 rounded-xl border border-slate-800 bg-slate-900/70 px-3 py-2 text-left transition-colors hover:border-blue-500/50 hover:bg-slate-900 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+              role="tab"
+              aria-label={`Active chats, ${isLoadingChats ? 'loading' : conversations.length}`}
+              aria-selected={isSidebarOpen && sidebarTab === 'chats'}
+              className={`flex items-center gap-1.5 rounded-lg px-2 sm:px-2.5 py-1.5 text-xs sm:text-sm font-medium transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
+                isSidebarOpen && sidebarTab === 'chats'
+                  ? 'bg-gradient-to-r from-blue-600 to-blue-500 text-white shadow-lg shadow-blue-600/20'
+                  : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
+              }`}
             >
-              <span className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg bg-blue-500/15 text-blue-400">
-                <MessageSquare className="h-4 w-4" />
+              <MessageSquare className="h-3.5 w-3.5 flex-shrink-0" />
+              <span className="hidden sm:inline">Active Chats</span>
+              <span className="text-[10px] font-mono opacity-80" aria-live="polite">
+                {isLoadingChats ? '—' : conversations.length}
               </span>
-              <div className="min-w-0">
-                <p className="truncate text-[10px] font-semibold uppercase tracking-wider text-slate-500">Active chats</p>
-                <p className="text-sm font-bold text-white" aria-live="polite">
-                  {isLoadingChats ? '—' : conversations.length}
-                </p>
-              </div>
             </button>
-          </div>
 
-          <button
-            type="button"
-            onClick={() => {
-              setActiveTab('chat');
-              if (isSidebarOpen && sidebarTab === 'documents') {
-                setIsSidebarOpen(false);
-              } else {
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab('chat');
                 setSidebarTab('documents');
                 setIsSidebarOpen(true);
-              }
-            }}
-            aria-label="Open documents"
-            className="flex items-center gap-3 rounded-xl border border-slate-800 bg-slate-900/70 px-3 py-2 text-left transition-colors hover:border-emerald-500/50 hover:bg-slate-900 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
-          >
-            <span className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-400">
-              <FileText className="h-4 w-4" />
-            </span>
-            <div className="min-w-0">
-              <p className="truncate text-[10px] font-semibold uppercase tracking-wider text-slate-500">Documents</p>
-              <p className="text-sm font-bold text-white" aria-live="polite">
+              }}
+              role="tab"
+              aria-label={`Documents, ${isLoadingDocuments ? 'loading' : documents.length}`}
+              aria-selected={isSidebarOpen && sidebarTab === 'documents'}
+              className={`flex items-center gap-1.5 rounded-lg px-2 sm:px-2.5 py-1.5 text-xs sm:text-sm font-medium transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
+                isSidebarOpen && sidebarTab === 'documents'
+                  ? 'bg-gradient-to-r from-blue-600 to-blue-500 text-white shadow-lg shadow-blue-600/20'
+                  : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
+              }`}
+            >
+              <FileText className="h-3.5 w-3.5 flex-shrink-0" />
+              <span className="hidden sm:inline">Documents</span>
+              <span className="text-[10px] font-mono opacity-80" aria-live="polite">
                 {isLoadingDocuments ? '—' : documents.length}
-              </p>
+              </span>
+            </button>
             </div>
-          </button>
+          </div>
         </section>
 
         <div className="flex min-h-0 flex-1 overflow-hidden">
