@@ -4,6 +4,7 @@ import com.google.genai.Client;
 import com.google.genai.types.HttpOptions;
 import com.shekhar.ai.studio.config.AppProperties;
 import com.shekhar.ai.studio.config.ProjectConfig;
+import io.micrometer.observation.ObservationRegistry;
 import lombok.RequiredArgsConstructor;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.client.advisor.MessageChatMemoryAdvisor;
@@ -32,6 +33,7 @@ public class ChatModelRouter {
     private final AppProperties appProperties;
     private final ChatMemory chatMemory;
     private final WebSearchTool webSearchTool;
+    private final ObservationRegistry observationRegistry;
     private final ConcurrentMap<String, ChatClient> clients = new ConcurrentHashMap<>();
 
     public ChatClient getClient(String requestedModel) {
@@ -74,6 +76,7 @@ public class ChatModelRouter {
     private ChatModel openAiModel(AppProperties.ModelOption option, String baseUrl) {
         return OpenAiChatModel.builder()
                 .options(openAiOptions(option, baseUrl).build())
+                .observationRegistry(observationRegistry)
                 .build();
     }
 
@@ -85,7 +88,10 @@ public class ChatModelRouter {
                 .extraBody(Map.of("chat_template_kwargs", Map.of("enable_thinking", true)))
                 .build();
 
-        return OpenAiChatModel.builder().options(options).build();
+        return OpenAiChatModel.builder()
+                .options(options)
+                .observationRegistry(observationRegistry)
+                .build();
     }
 
     private OpenAiChatOptions.Builder openAiOptions(AppProperties.ModelOption option, String baseUrl) {
@@ -103,6 +109,7 @@ public class ChatModelRouter {
                 .build();
         return GoogleGenAiChatModel.builder()
                 .genAiClient(client)
+                .observationRegistry(observationRegistry)
                 .options(GoogleGenAiChatOptions.builder()
                         .model(option.getModel())
                         .temperature(0.2)

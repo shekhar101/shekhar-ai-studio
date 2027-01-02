@@ -1,6 +1,7 @@
 package com.shekhar.ai.studio.service;
 
 import com.shekhar.ai.studio.config.AppProperties;
+import io.micrometer.observation.ObservationRegistry;
 import org.junit.jupiter.api.Test;
 import org.springframework.web.client.RestClient;
 
@@ -45,7 +46,8 @@ class ChatModelRouterTest {
         return new ChatModelRouter(
                 new AppProperties(),
                 null,
-                new WebSearchTool(RestClient.builder(), "")
+                new WebSearchTool(RestClient.builder(), ""),
+                ObservationRegistry.NOOP
         );
     }
 }

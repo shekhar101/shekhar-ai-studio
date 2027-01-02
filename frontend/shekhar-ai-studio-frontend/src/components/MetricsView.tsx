@@ -34,6 +34,14 @@ function formatTokens(value: number): string {
   return formatNumber(value);
 }
 
+function displayModelName(metricModel: string, models?: ChatModelOptions['models']): string {
+  const normalizedModel = metricModel.trim().toLowerCase();
+  const configuredModel = models?.find((model) =>
+    [model.id, model.model, model.name].some((alias) => alias.trim().toLowerCase() === normalizedModel)
+  );
+  return configuredModel?.name ?? metricModel;
+}
+
 function toSnapshotSample(snapshot: MetricsSnapshot): SnapshotSample {
   const metrics = snapshot.metrics;
   const aiMetrics = metrics.filter((metric) => metric.name.startsWith('gen_ai.') || metric.name.startsWith('spring.ai.'));
@@ -159,13 +167,13 @@ const MetricsView: React.FC = () => {
   const chartArea = `0,100 ${chartPoints} 100,100`;
 
   const modelUsageByName = new Map<string, number>();
-  const normalizeModelName = (model: string) => model.trim().toLowerCase();
   for (const metric of operationMetrics) {
-    const metricModel = metric.tags['gen_ai.request.model'] ?? metric.tags.model ?? metric.tags['spring.ai.model'] ?? 'Unspecified model';
-    const configuredModel = modelOptions?.models.find((model) =>
-      [model.id, model.model, model.name].some((alias) => normalizeModelName(alias) === normalizeModelName(metricModel))
-    );
-    const modelName = configuredModel?.name ?? metricModel;
+    const metricModel = metric.tags['gen_ai.request.model']
+      ?? metric.tags['gen_ai.response.model']
+      ?? metric.tags.model
+      ?? metric.tags['spring.ai.model']
+      ?? 'Unspecified model';
+    const modelName = displayModelName(metricModel, modelOptions?.models);
     modelUsageByName.set(modelName, (modelUsageByName.get(modelName) ?? 0) + measurement(metric, 'COUNT'));
   }
   const configuredModelNames = new Set(modelOptions?.models.map((model) => model.name) ?? []);
@@ -173,6 +181,31 @@ const MetricsView: React.FC = () => {
     ...(modelOptions?.models.map((model) => [model.name, modelUsageByName.get(model.name) ?? 0] as [string, number]) ?? []),
     ...[...modelUsageByName.entries()].filter(([model]) => !configuredModelNames.has(model)),
   ].sort((a, b) => b[1] - a[1]);
+
+  const tokenUsageByName = new Map<string, { input: number; output: number; total: number }>();
+  modelOptions?.models.forEach((model) => {
+    tokenUsageByName.set(model.name, { input: 0, output: 0, total: 0 });
+  });
+  for (const metric of tokenMetrics) {
+    const metricModel = metric.tags['gen_ai.request.model']
+      ?? metric.tags['gen_ai.response.model']
+      ?? metric.tags.model
+      ?? metric.tags['spring.ai.model']
+      ?? 'Unspecified model';
+    const modelName = displayModelName(metricModel, modelOptions?.models);
+    const tokenType = metric.tags['gen_ai.token.type'];
+    if (tokenType !== 'input' && tokenType !== 'output' && tokenType !== 'total') continue;
+    const usage = tokenUsageByName.get(modelName) ?? { input: 0, output: 0, total: 0 };
+    usage[tokenType] += measurement(metric, 'COUNT');
+    tokenUsageByName.set(modelName, usage);
+  }
+  const modelTokenUsage = [...tokenUsageByName.entries()]
+    .map(([model, usage]) => ({
+      model,
+      ...usage,
+      total: usage.total || usage.input + usage.output,
+    }))
+    .sort((a, b) => b.total - a.total);
 
   return (
     <div className="h-full overflow-y-auto bg-[#0b1120]">
@@ -352,19 +385,35 @@ const MetricsView: React.FC = () => {
           <div className="rounded-2xl border border-slate-800/90 bg-slate-900/55 p-4 sm:p-5">
             <div className="mb-5 flex items-start justify-between gap-3">
               <div>
-                <h3 className="text-sm font-semibold text-slate-100">Token usage</h3>
-                <p className="mt-1 text-xs text-slate-500">Aggregated once per token type across models</p>
+                <h3 className="text-sm font-semibold text-slate-100">Token usage by model</h3>
+                <p className="mt-1 text-xs text-slate-500">Input, output, and total tokens for each model</p>
               </div>
               <Database className="h-4 w-4 text-slate-500" />
             </div>
-            {tokenUsage.length ? (
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                {tokenUsage.map((usage) => (
-                  <div key={usage.type} className="rounded-xl border border-slate-800 bg-slate-950/60 p-3">
-                    <p className="text-xs font-medium capitalize text-slate-300">{usage.type} tokens</p>
-                    <p className="mt-2 text-lg font-semibold tabular-nums text-white">{formatNumber(usage.count)}</p>
-                  </div>
-                ))}
+            {modelTokenUsage.length ? (
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[360px] text-left text-xs">
+                  <thead className="text-[10px] uppercase tracking-wider text-slate-500">
+                    <tr>
+                      <th scope="col" className="py-2 pr-3 font-semibold">Model</th>
+                      <th scope="col" className="px-2 py-2 text-right font-semibold">Input</th>
+                      <th scope="col" className="px-2 py-2 text-right font-semibold">Output</th>
+                      <th scope="col" className="py-2 pl-2 text-right font-semibold">Total</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-800/70">
+                    {modelTokenUsage.map((usage) => (
+                      <tr key={usage.model} className="text-slate-300">
+                        <th scope="row" className="max-w-40 truncate py-3 pr-3 font-medium text-slate-100" title={usage.model}>
+                          {usage.model}
+                        </th>
+                        <td className="px-2 py-3 text-right tabular-nums">{formatNumber(usage.input)}</td>
+                        <td className="px-2 py-3 text-right tabular-nums">{formatNumber(usage.output)}</td>
+                        <td className="py-3 pl-2 text-right font-medium tabular-nums text-white">{formatNumber(usage.total)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
             ) : (
               <EmptyState loading={isLoading} message="No AI token usage metrics reported." />
