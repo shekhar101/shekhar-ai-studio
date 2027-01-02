@@ -16,10 +16,10 @@ class ChatModelRouterTest {
 
         IllegalArgumentException error = assertThrows(
                 IllegalArgumentException.class,
-                () -> router.getClient("openai/gpt-4o-mini")
+                () -> router.getClient("qwen/qwen4-35b-a3b")
         );
 
-        assertTrue(error.getMessage().contains("openai"));
+        assertTrue(error.getMessage().contains("nvidia"));
     }
 
     @Test
@@ -30,19 +30,7 @@ class ChatModelRouterTest {
     }
 
     @Test
-    void requiresNvidiaApiKeyForQwenModel() {
-        ChatModelRouter router = router();
-
-        IllegalArgumentException error = assertThrows(
-                IllegalArgumentException.class,
-                () -> router.getClient("qwen/qwen4-35b-a3b")
-        );
-
-        assertTrue(error.getMessage().contains("nvidia"));
-    }
-
-    @Test
-    void configuresQwenWithNvidiaCatalogModelName() {
+    void configuresNvidiaQwenAsTheDefaultModel() {
         AppProperties.ChatProperties chat = new AppProperties().getChat();
         AppProperties.ModelOption option = chat.getModels().stream()
                 .filter(model -> model.getId().equals("qwen/qwen4-35b-a3b"))

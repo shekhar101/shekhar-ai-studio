@@ -53,16 +53,6 @@ app:
   chat:
     default-model: qwen/qwen4-35b-a3b
     models:
-      - id: google/gemini-3.5-flash-lite
-        name: Google Gemini 3.5 Flash Lite
-        provider: google
-        model: gemini-3.5-flash-lite
-        api-key: ${GOOGLE_CHAT_API_KEY:${GOOGLE_API_KEY:}}
-      - id: openai/gpt-4o-mini
-        name: GPT-4o Mini
-        provider: openai
-        model: gpt-4o-mini
-        api-key: ${OPENAI_API_KEY:}
       - id: qwen/qwen4-35b-a3b
         name: Qwen4 35B A3B
         provider: nvidia
@@ -73,6 +63,21 @@ app:
         provider: groq
         model: openai/gpt-oss-20b
         api-key: ${GROQ_API_KEY:}
+      - id: google/gemini-3.5-flash-lite
+        name: Gemini 3.5 Flash Lite
+        provider: google
+        model: gemini-3.5-flash-lite
+        api-key: ${GOOGLE_CHAT_API_KEY:${GOOGLE_API_KEY:}}
+      - id: google/gemini-helium
+        name: Gemini Helium
+        provider: google
+        model: gemini-helium
+        api-key: ${GOOGLE_CHAT_API_KEY:${GOOGLE_API_KEY:}}
+      - id: openai/gpt-4o-mini
+        name: GPT-4o Mini
+        provider: openai
+        model: gpt-4o-mini
+        api-key: ${OPENAI_API_KEY:}
   cors:
     allowed-origins: "*"
     allowed-methods: GET,POST,PUT,DELETE,OPTIONS

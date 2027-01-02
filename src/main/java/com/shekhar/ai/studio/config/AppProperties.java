@@ -50,10 +50,11 @@ public class AppProperties {
     public static class ChatProperties {
         private String defaultModel = "qwen/qwen4-35b-a3b";
         private List<ModelOption> models = new ArrayList<>(List.of(
-                new ModelOption("openai/gpt-4o-mini", "GPT-4o Mini", "openai", "gpt-4o-mini", ""),
-                new ModelOption("google/gemini-3.5-flash-lite", "Gemini 3.5 Flash Lite", "google", "gemini-3.5-flash-lite", ""),
                 new ModelOption("qwen/qwen4-35b-a3b", "Qwen4 35B A3B", "nvidia", "qwen/qwen4-35b-a3b", ""),
-                new ModelOption("groq/openai-gpt-oss-20b", "Groq GPT OSS 20B", "groq", "openai/gpt-oss-20b", "")
+                new ModelOption("groq/openai-gpt-oss-20b", "Groq GPT OSS 20B", "groq", "openai/gpt-oss-20b", ""),
+                new ModelOption("google/gemini-3.5-flash-lite", "Gemini 3.5 Flash Lite", "google", "gemini-3.5-flash-lite", ""),
+                new ModelOption("google/gemini-helium", "Gemini Helium", "google", "gemini-helium", ""),
+                new ModelOption("openai/gpt-4o-mini", "GPT-4o Mini", "openai", "gpt-4o-mini", "")
         ));
     }
 
