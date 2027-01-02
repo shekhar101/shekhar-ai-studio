@@ -1,9 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Brain, Lock, Mail, User, ArrowRight, Loader2, CheckCircle2, Eye, EyeOff } from 'lucide-react';
-import { motion } from 'framer-motion';
+import { Lock, Mail, User, ArrowRight, Loader2, CheckCircle2, Eye, EyeOff } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuthStore } from '../store/authStore';
+import AuthLayout from './AuthLayout';
 
 const Register: React.FC = () => {
   const [username, setUsername] = useState('');
@@ -36,6 +36,12 @@ const Register: React.FC = () => {
       : touched.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
       ? 'Please enter a valid email address'
       : '';
+  const passwordStrength =
+    password.length === 0 ? 0 : password.length < 6 ? 1 : password.length < 10 ? 2 : 3;
+  const passwordStrengthLabel = ['Use at least 6 characters', 'Too short', 'Good', 'Strong'][
+    passwordStrength
+  ];
+  const passwordMatches = confirmPassword.length > 0 && password === confirmPassword;
   const passwordError =
     touched.password && !password.trim()
       ? 'Password is required'
@@ -84,60 +90,26 @@ const Register: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 flex flex-col justify-center py-12 px-4 sm:px-6 lg:px-8 relative overflow-hidden">
-      {/* Background glowing effects */}
-      <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[550px] h-[550px] bg-gradient-to-tr from-blue-600/15 via-blue-600/10 to-transparent blur-[140px] rounded-full pointer-events-none" />
-
-      <motion.div
-        initial={{ opacity: 0, y: 16 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.25 }}
-        className="sm:mx-auto sm:w-full sm:max-w-md relative z-10"
-      >
-        <div className="flex justify-center items-center gap-3 mb-4">
-          <div className="w-12 h-12 bg-gradient-to-br from-blue-500 via-blue-600 to-blue-600 rounded-2xl flex items-center justify-center shadow-lg shadow-blue-500/25 ring-1 ring-white/20">
-            <Brain className="w-7 h-7 text-white" />
-          </div>
-          <div>
-            <div className="flex items-center gap-1.5">
-              <span className="text-2xl font-bold text-white tracking-tight">Shekhar AI Studio</span>
-              <span className="text-xs font-semibold text-blue-400 bg-blue-500/10 border border-blue-500/20 px-2 py-0.5 rounded-full">
-                AI
-              </span>
-            </div>
-            <p className="text-xs text-slate-400">Create your account</p>
-          </div>
-        </div>
-
-        <h2 className="mt-4 text-center text-2xl font-bold tracking-tight text-white">
-          Join Shekhar AI Studio
-        </h2>
-        <p className="mt-2 text-center text-sm text-slate-400">
+    <AuthLayout
+      title="Create your account"
+      description={
+        <>
           Already have an account?{' '}
-          <Link
-            to="/login"
-            className="font-medium text-blue-400 hover:text-blue-300 transition-colors underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded"
-          >
+          <Link to="/login" className="font-medium text-blue-300 transition-colors hover:text-blue-200">
             Sign in
           </Link>
-        </p>
-      </motion.div>
-
-      <motion.div
-        initial={{ opacity: 0, scale: 0.98 }}
-        animate={{ opacity: 1, scale: 1 }}
-        transition={{ duration: 0.25, delay: 0.05 }}
-        className="mt-8 sm:mx-auto sm:w-full sm:max-w-md relative z-10"
-      >
-        <div className="bg-slate-900/90 py-8 px-6 shadow-2xl border border-slate-800 sm:rounded-2xl sm:px-10 backdrop-blur-xl">
+        </>
+      }
+    >
+      <div>
           <form className="space-y-4" onSubmit={handleSubmit} noValidate>
             <div>
               <label htmlFor="reg-username" className="block text-xs font-medium text-slate-300 mb-1.5">
                 Username
               </label>
-              <div className="relative rounded-xl shadow-sm">
+              <div className="group relative rounded-xl shadow-sm transition-all focus-within:ring-4 focus-within:ring-blue-500/10">
                 <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-500">
-                  <User className="h-4 w-4" />
+                  <User className="h-4 w-4 transition-colors group-focus-within:text-blue-400" />
                 </div>
                 <input
                   id="reg-username"
@@ -159,9 +131,9 @@ const Register: React.FC = () => {
               <label htmlFor="reg-email" className="block text-xs font-medium text-slate-300 mb-1.5">
                 Email Address
               </label>
-              <div className="relative rounded-xl shadow-sm">
+              <div className="group relative rounded-xl shadow-sm transition-all focus-within:ring-4 focus-within:ring-blue-500/10">
                 <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-500">
-                  <Mail className="h-4 w-4" />
+                  <Mail className="h-4 w-4 transition-colors group-focus-within:text-blue-400" />
                 </div>
                 <input
                   id="reg-email"
@@ -183,9 +155,9 @@ const Register: React.FC = () => {
               <label htmlFor="reg-password" className="block text-xs font-medium text-slate-300 mb-1.5">
                 Password
               </label>
-              <div className="relative rounded-xl shadow-sm">
+              <div className="group relative rounded-xl shadow-sm transition-all focus-within:ring-4 focus-within:ring-blue-500/10">
                 <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-500">
-                  <Lock className="h-4 w-4" />
+                  <Lock className="h-4 w-4 transition-colors group-focus-within:text-blue-400" />
                 </div>
                 <input
                   id="reg-password"
@@ -209,15 +181,57 @@ const Register: React.FC = () => {
               {passwordError && (
                 <p className="text-xs text-red-400 mt-1.5 pl-1">{passwordError}</p>
               )}
+              <div className="mt-2 flex items-center gap-3">
+                <div
+                  role="progressbar"
+                  aria-label="Password strength"
+                  aria-valuemin={0}
+                  aria-valuemax={3}
+                  aria-valuenow={passwordStrength}
+                  aria-valuetext={passwordStrengthLabel}
+                  className="flex flex-1 gap-1"
+                >
+                  {[1, 2, 3].map((level) => (
+                    <span
+                      key={level}
+                      className={`h-1 flex-1 rounded-full transition-colors ${
+                        passwordStrength >= level
+                          ? passwordStrength === 1
+                            ? 'bg-amber-400'
+                            : passwordStrength === 2
+                              ? 'bg-blue-400'
+                              : 'bg-emerald-400'
+                          : 'bg-slate-700'
+                      }`}
+                    />
+                  ))}
+                </div>
+                <span
+                  aria-live="polite"
+                  className={`text-[11px] ${
+                    passwordStrength === 1
+                      ? 'text-amber-300'
+                      : passwordStrength === 3
+                        ? 'text-emerald-300'
+                        : 'text-slate-500'
+                  }`}
+                >
+                  {passwordStrengthLabel}
+                </span>
+              </div>
             </div>
 
             <div>
               <label htmlFor="reg-confirm" className="block text-xs font-medium text-slate-300 mb-1.5">
                 Confirm Password
               </label>
-              <div className="relative rounded-xl shadow-sm">
+              <div className="group relative rounded-xl shadow-sm transition-all focus-within:ring-4 focus-within:ring-blue-500/10">
                 <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-500">
-                  <CheckCircle2 className="h-4 w-4" />
+                  <CheckCircle2
+                    className={`h-4 w-4 transition-colors ${
+                      passwordMatches ? 'text-emerald-400' : 'text-slate-500 group-focus-within:text-blue-400'
+                    }`}
+                  />
                 </div>
                 <input
                   id="reg-confirm"
@@ -238,8 +252,15 @@ const Register: React.FC = () => {
                   {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
               </div>
-              {confirmPasswordError && (
-                <p className="text-xs text-red-400 mt-1.5 pl-1">{confirmPasswordError}</p>
+              {(confirmPasswordError || passwordMatches) && (
+                <p
+                  aria-live="polite"
+                  className={`mt-1.5 pl-1 text-xs ${
+                    passwordMatches ? 'text-emerald-300' : 'text-red-400'
+                  }`}
+                >
+                  {passwordMatches ? 'Passwords match' : confirmPasswordError}
+                </p>
               )}
             </div>
 
@@ -263,9 +284,8 @@ const Register: React.FC = () => {
               </button>
             </div>
           </form>
-        </div>
-      </motion.div>
-    </div>
+      </div>
+    </AuthLayout>
   );
 };
 

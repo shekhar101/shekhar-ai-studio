@@ -1,9 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Brain, Lock, User, ArrowRight, Loader2, Sparkles, Eye, EyeOff } from 'lucide-react';
-import { motion } from 'framer-motion';
+import { Lock, User, ArrowRight, Loader2, Eye, EyeOff } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuthStore } from '../store/authStore';
+import AuthLayout from './AuthLayout';
 
 const Login: React.FC = () => {
   const [username, setUsername] = useState('');
@@ -50,60 +50,27 @@ const Login: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 flex flex-col justify-center py-12 px-4 sm:px-6 lg:px-8 relative overflow-hidden">
-      {/* Background glowing effects */}
-      <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[550px] h-[550px] bg-gradient-to-tr from-blue-600/15 via-blue-600/10 to-transparent blur-[140px] rounded-full pointer-events-none" />
-
-      <motion.div
-        initial={{ opacity: 0, y: 16 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.25 }}
-        className="sm:mx-auto sm:w-full sm:max-w-md relative z-10"
-      >
-        <div className="flex justify-center items-center gap-3 mb-4">
-          <div className="w-12 h-12 bg-gradient-to-br from-blue-500 via-blue-600 to-blue-600 rounded-2xl flex items-center justify-center shadow-lg shadow-blue-500/25 ring-1 ring-white/20">
-            <Brain className="w-7 h-7 text-white" />
-          </div>
-          <div>
-            <div className="flex items-center gap-1.5">
-              <span className="text-2xl font-bold text-white tracking-tight">Shekhar AI Studio</span>
-              <span className="text-xs font-semibold text-blue-400 bg-blue-500/10 border border-blue-500/20 px-2 py-0.5 rounded-full">
-                AI
-              </span>
-            </div>
-            <p className="text-xs text-slate-400">Intelligent Document Assistant</p>
-          </div>
-        </div>
-
-        <h2 className="mt-4 text-center text-2xl font-bold tracking-tight text-white">
-          Sign in to your account
-        </h2>
-        <p className="mt-2 text-center text-sm text-slate-400">
-          Or{' '}
-          <Link
-            to="/register"
-            className="font-medium text-blue-400 hover:text-blue-300 transition-colors underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded"
-          >
-            create a new account
+    <AuthLayout
+      title="Welcome back"
+      description={
+        <>
+          Sign in to continue to your workspace, or{' '}
+          <Link to="/register" className="font-medium text-blue-300 transition-colors hover:text-blue-200">
+            create an account
           </Link>
-        </p>
-      </motion.div>
-
-      <motion.div
-        initial={{ opacity: 0, scale: 0.98 }}
-        animate={{ opacity: 1, scale: 1 }}
-        transition={{ duration: 0.25, delay: 0.05 }}
-        className="mt-8 sm:mx-auto sm:w-full sm:max-w-md relative z-10"
-      >
-        <div className="bg-slate-900/90 py-8 px-6 shadow-2xl border border-slate-800 sm:rounded-2xl sm:px-10 backdrop-blur-xl">
+          .
+        </>
+      }
+    >
+      <div>
           <form className="space-y-5" onSubmit={handleSubmit} noValidate>
             <div>
               <label htmlFor="login-username" className="block text-xs font-medium text-slate-300 mb-1.5">
                 Username
               </label>
-              <div className="relative rounded-xl shadow-sm">
+              <div className="group relative rounded-xl shadow-sm transition-all focus-within:ring-4 focus-within:ring-blue-500/10">
                 <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-500">
-                  <User className="h-4 w-4" />
+                  <User className="h-4 w-4 transition-colors group-focus-within:text-blue-400" />
                 </div>
                 <input
                   id="login-username"
@@ -125,9 +92,9 @@ const Login: React.FC = () => {
               <label htmlFor="login-password" className="block text-xs font-medium text-slate-300 mb-1.5">
                 Password
               </label>
-              <div className="relative rounded-xl shadow-sm">
+              <div className="group relative rounded-xl shadow-sm transition-all focus-within:ring-4 focus-within:ring-blue-500/10">
                 <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-500">
-                  <Lock className="h-4 w-4" />
+                  <Lock className="h-4 w-4 transition-colors group-focus-within:text-blue-400" />
                 </div>
                 <input
                   id="login-password"
@@ -180,23 +147,19 @@ const Login: React.FC = () => {
               continueAsGuest();
               navigate('/', { replace: true });
             }}
-            className="mt-4 w-full rounded-xl border border-slate-700 px-4 py-2.5 text-sm font-medium text-slate-300 transition-colors hover:border-blue-500 hover:text-white"
+            className="mt-3 w-full rounded-xl border border-slate-700/80 bg-white/[0.02] px-4 py-2.5 text-sm font-medium text-slate-300 transition-colors hover:border-blue-400/60 hover:bg-white/[0.04] hover:text-white"
           >
             Continue as guest
           </button>
-          <p className="mt-2 text-center text-xs text-slate-500">
+          <p className="mt-2 text-center text-xs leading-5 text-slate-500">
             Guest uploads and chats stay in memory for this browser session.
           </p>
 
-          <div className="mt-6 pt-5 border-t border-slate-800">
-            <div className="flex items-center justify-center gap-2 text-xs text-slate-400">
-              <Sparkles className="w-3.5 h-3.5 text-blue-400" />
-              <span>RAG Q&A with Semantic Search & Vector Memory</span>
-            </div>
-          </div>
+        <div className="mt-6 border-t border-white/[0.07] pt-5 text-center text-xs text-slate-500">
+          AI-powered answers grounded in your documents
         </div>
-      </motion.div>
-    </div>
+      </div>
+    </AuthLayout>
   );
 };
 

@@ -23,7 +23,7 @@ export const useAuthStore = create<AuthState>()(
     (set) => ({
       user: guestUser,
       token: null,
-      isGuest: true,
+      isGuest: !authEnabled,
       isLoading: false,
 
       login: async (username: string, password: string) => {
@@ -85,7 +85,7 @@ export const useAuthStore = create<AuthState>()(
         set({
           user: guestUser,
           token: null,
-          isGuest: true,
+          isGuest: !authEnabled,
           isLoading: false,
         });
       },
