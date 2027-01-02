@@ -36,7 +36,12 @@ public class ChatController {
         ChatModelOptionsDto options = new ChatModelOptionsDto(
                 appProperties.getChat().getDefaultModel(),
                 appProperties.getChat().getModels().stream()
-                        .map(model -> new ChatModelOptionDto(model.getId(), model.getName(), model.getProvider()))
+                        .map(model -> new ChatModelOptionDto(
+                                model.getId(),
+                                model.getName(),
+                                model.getProvider(),
+                                model.getModel()
+                        ))
                         .toList()
         );
         return ResponseEntity.ok(ApiResponse.<ChatModelOptionsDto>builder()

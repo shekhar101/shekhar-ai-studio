@@ -2,9 +2,9 @@ import React, { useCallback, useEffect, useState } from 'react';
 import {
   Activity, Bot, CircleHelp, Clock3, Cpu, Database, RefreshCw, Users, UserRound, Zap,
 } from 'lucide-react';
-import { adminApi, metricsApi } from '../services/api';
+import { adminApi, chatApi, metricsApi } from '../services/api';
 import type { MetricsSnapshot, RuntimeMetric } from '../services/api';
-import type { AdminWorkspaceActivityDto } from '../types';
+import type { AdminWorkspaceActivityDto, ChatModelOptions } from '../types';
 import { useAuthStore } from '../store/authStore';
 
 const AI_OPERATION_METRIC = /^(gen_ai\.client\.operation(?:\.duration)?|spring\.ai\..*(operation|duration).*)$/;
@@ -51,6 +51,8 @@ function toSnapshotSample(snapshot: MetricsSnapshot): SnapshotSample {
 const MetricsView: React.FC = () => {
   const isAdmin = useAuthStore((state) => state.user?.role === 'ADMIN');
   const [snapshot, setSnapshot] = useState<MetricsSnapshot | null>(null);
+  const [modelOptions, setModelOptions] = useState<ChatModelOptions | null>(null);
+  const [modelsError, setModelsError] = useState<string | null>(null);
   const [workspaceActivity, setWorkspaceActivity] = useState<AdminWorkspaceActivityDto | null>(null);
   const [history, setHistory] = useState<SnapshotSample[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -101,6 +103,27 @@ const MetricsView: React.FC = () => {
   }, [refresh]);
 
   useEffect(() => {
+    let active = true;
+    void chatApi.getModels()
+      .then((response) => {
+        if (!response.success || !response.data) {
+          throw new Error(response.message || 'Chat model response was empty');
+        }
+        if (active) {
+          setModelOptions(response.data);
+          setModelsError(null);
+        }
+      })
+      .catch((requestError) => {
+        console.error('Failed to fetch configured chat models', requestError);
+        if (active) setModelsError('Could not load configured chat models.');
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
     if (!isAdmin) return;
     void Promise.resolve().then(() => refreshWorkspaceActivity(false));
     const interval = window.setInterval(() => void refreshWorkspaceActivity(false), 30_000);
@@ -136,11 +159,20 @@ const MetricsView: React.FC = () => {
   const chartArea = `0,100 ${chartPoints} 100,100`;
 
   const modelUsageByName = new Map<string, number>();
+  const normalizeModelName = (model: string) => model.trim().toLowerCase();
   for (const metric of operationMetrics) {
-    const model = metric.tags['gen_ai.request.model'] ?? metric.tags.model ?? metric.tags['spring.ai.model'] ?? 'Unspecified model';
-    modelUsageByName.set(model, (modelUsageByName.get(model) ?? 0) + measurement(metric, 'COUNT'));
+    const metricModel = metric.tags['gen_ai.request.model'] ?? metric.tags.model ?? metric.tags['spring.ai.model'] ?? 'Unspecified model';
+    const configuredModel = modelOptions?.models.find((model) =>
+      [model.id, model.model, model.name].some((alias) => normalizeModelName(alias) === normalizeModelName(metricModel))
+    );
+    const modelName = configuredModel?.name ?? metricModel;
+    modelUsageByName.set(modelName, (modelUsageByName.get(modelName) ?? 0) + measurement(metric, 'COUNT'));
   }
-  const modelUsage = [...modelUsageByName.entries()].sort((a, b) => b[1] - a[1]);
+  const configuredModelNames = new Set(modelOptions?.models.map((model) => model.name) ?? []);
+  const modelUsage = [
+    ...(modelOptions?.models.map((model) => [model.name, modelUsageByName.get(model.name) ?? 0] as [string, number]) ?? []),
+    ...[...modelUsageByName.entries()].filter(([model]) => !configuredModelNames.has(model)),
+  ].sort((a, b) => b[1] - a[1]);
 
   return (
     <div className="h-full overflow-y-auto bg-[#0b1120]">
@@ -286,9 +318,9 @@ const MetricsView: React.FC = () => {
             <div className="mb-5 flex items-start justify-between gap-3">
               <div>
                 <h3 className="text-sm font-semibold text-slate-100">AI model operations</h3>
-                <p className="mt-1 text-xs text-slate-500">Counts grouped from AI operation timers</p>
+                <p className="mt-1 text-xs text-slate-500">Configured models are listed even before their first call</p>
               </div>
-              <CircleHelp className="h-4 w-4 text-slate-500" aria-label="Only models tagged by AI observations are listed" />
+              <CircleHelp className="h-4 w-4 text-slate-500" aria-label="Usage counts come from AI operation timers; unused configured models show zero" />
             </div>
             {modelUsage.length ? (
               <div className="space-y-4">
@@ -310,7 +342,10 @@ const MetricsView: React.FC = () => {
                 })}
               </div>
             ) : (
-              <EmptyState loading={isLoading} message="No AI operation timers found in the metrics registry." />
+              <EmptyState
+                loading={isLoading}
+                message={modelsError ?? 'No configured models or AI operation timers are available.'}
+              />
             )}
           </div>
 

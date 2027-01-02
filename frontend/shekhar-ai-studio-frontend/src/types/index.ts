@@ -96,6 +96,7 @@ export interface ChatModelOption {
   id: string;
   name: string;
   provider: string;
+  model: string;
 }
 
 export interface ChatModelOptions {
