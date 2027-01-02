@@ -14,6 +14,7 @@ interface DocumentState {
   setSelectedDocumentId: (id: string | null) => void;
   setActiveTab: (tab: 'chat' | 'search' | 'chunks' | 'metrics') => void;
   setIsSidebarOpen: (v: boolean) => void;
+  toggleSidebar: () => void;
   setSidebarTab: (tab: 'documents' | 'chats') => void;
   fetchDocuments: () => Promise<void>;
   deleteDocument: (id: string) => Promise<void>;
@@ -35,6 +36,7 @@ export const useDocumentStore = create<DocumentState>((set) => ({
   setSelectedDocumentId: (id: string | null) => set({ selectedDocumentId: id }),
   setActiveTab: (tab: 'chat' | 'search' | 'chunks') => set({ activeTab: tab }),
   setIsSidebarOpen: (v: boolean) => set({ isSidebarOpen: v }),
+  toggleSidebar: () => set((state) => ({ isSidebarOpen: !state.isSidebarOpen })),
   setSidebarTab: (tab: 'documents' | 'chats') => set({ sidebarTab: tab }),
 
   fetchDocuments: async () => {

@@ -13,7 +13,7 @@ import AiIcon from './AiIcon';
 interface NavbarProps {}
 
 const Navbar: React.FC<NavbarProps> = () => {
-  const { activeTab, setActiveTab, isSidebarOpen, setIsSidebarOpen, documents, selectedDocumentId } = useDocumentStore();
+  const { activeTab, setActiveTab, isSidebarOpen, toggleSidebar, setIsSidebarOpen, documents, selectedDocumentId } = useDocumentStore();
   const { user, logout, isGuest } = useAuthStore();
   const navigate = useNavigate();
 
@@ -56,7 +56,7 @@ const Navbar: React.FC<NavbarProps> = () => {
           type="button"
           onClick={() => {
             setActiveTab('chat');
-            setIsSidebarOpen(!isSidebarOpen);
+            toggleSidebar();
           }}
           aria-label={isSidebarOpen ? 'Close sidebar and go to chat' : 'Open sidebar and go to chat'}
           title={isSidebarOpen ? 'Close sidebar' : 'Open sidebar'}
