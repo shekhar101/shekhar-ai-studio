@@ -715,6 +715,7 @@ const ChatView: React.FC<ChatViewProps> = ({ onUploadClick }) => {
 
   const isBusy = isStreaming;
   const charCount = input.length;
+  const supportsImageAttachments = selectedModel === 'google/gemini-helium';
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-[#0f172a]">
@@ -762,7 +763,9 @@ const ChatView: React.FC<ChatViewProps> = ({ onUploadClick }) => {
         <input
           ref={imageInputRef}
           type="file"
-          accept="image/*,.pdf,.docx,.txt,.md,.csv,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/markdown,text/csv"
+          accept={supportsImageAttachments
+            ? 'image/*,.pdf,.docx,.txt,.md,.csv,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/markdown,text/csv'
+            : '.pdf,.docx,.txt,.md,.csv,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/markdown,text/csv'}
           multiple
           className="hidden"
           onChange={(event) => {
@@ -782,11 +785,15 @@ const ChatView: React.FC<ChatViewProps> = ({ onUploadClick }) => {
             });
             const unsupportedCount = chosenFiles.length - images.length - documents.length;
 
-            setSelectedImages((current) => {
-              const availableSlots = Math.max(0, 5 - current.length);
-              if (images.length > availableSlots) toast.error('You can attach up to 5 images');
-              return [...current, ...images.slice(0, availableSlots)];
-            });
+            if (images.length > 0 && !supportsImageAttachments) {
+              toast.error('Image attachments are only available with Gemini Helium');
+            } else {
+              setSelectedImages((current) => {
+                const availableSlots = Math.max(0, 5 - current.length);
+                if (images.length > availableSlots) toast.error('You can attach up to 5 images');
+                return [...current, ...images.slice(0, availableSlots)];
+              });
+            }
             if (documents.length > 0) onUploadClick(documents);
             if (unsupportedCount > 0) toast.error('Unsupported files were skipped');
             event.target.value = '';
@@ -832,8 +839,8 @@ const ChatView: React.FC<ChatViewProps> = ({ onUploadClick }) => {
             onClick={() => imageInputRef.current?.click()}
             disabled={isBusy}
             className="flex-shrink-0 mb-0.5 p-2 text-slate-400 hover:text-blue-300 hover:bg-blue-500/10 border border-transparent hover:border-blue-500/20 rounded-xl transition-all cursor-pointer"
-            aria-label="Attach documents or images"
-            title="Attach documents or images"
+            aria-label={supportsImageAttachments ? 'Attach documents or images' : 'Attach documents'}
+            title={supportsImageAttachments ? 'Attach documents or images' : 'Attach documents'}
           >
             <Upload className="w-4 h-4" />
           </button>
@@ -891,7 +898,14 @@ const ChatView: React.FC<ChatViewProps> = ({ onUploadClick }) => {
               <select
                 aria-label="Chat model"
                 value={selectedModel}
-                onChange={(event) => setSelectedModel(event.target.value)}
+                onChange={(event) => {
+                  const nextModel = event.target.value;
+                  setSelectedModel(nextModel);
+                  if (nextModel !== 'google/gemini-helium' && selectedImages.length > 0) {
+                    setSelectedImages([]);
+                    toast('Image attachments were removed because the selected model does not support images');
+                  }
+                }}
                 disabled={isBusy || modelsLoading || !modelOptions?.models.length}
                 className="max-w-48 cursor-pointer rounded-md border border-slate-700 bg-[#111827] px-2 py-1 text-[11px] text-slate-300 outline-none hover:border-blue-500/50 disabled:cursor-not-allowed disabled:opacity-60"
               >
